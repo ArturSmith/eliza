@@ -133,6 +133,14 @@
   min-width: 0;
   border: 0;
 }
+.stock-adjustment-fields > .checkbox-field {
+  align-items: flex-start;
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+.stock-adjustment-fields > .checkbox-field input[type='checkbox'] {
+  margin-top: 2px;
+}
 @media (max-width: 650px) {
   .inventory-actions {
     grid-template-columns: minmax(0, 1fr);
