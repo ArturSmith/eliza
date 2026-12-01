@@ -1,3 +1,4 @@
+import { cookie, hash } from './security.js';
 import { LoyaltyModule, customerServiceAuthorized } from './loyalty.js';
 import { ReplenishmentModule } from './replenishment.js';
 import { PurchaseDocumentError } from './purchase-document-error.js';
@@ -34,6 +35,8 @@ import { ManagementModule } from './management.js';
 import { TeamModule } from './team.js';
 import { RegisterModule } from './register.js';
 import { RefundModule } from './refunds.js';
+import { StoreTransferModule } from './store-transfer.js';
+import { StoreDeletionModule } from './store-deletion.js';
 import { StoreSettingsModule } from './store-settings.js';
 import { GrossProfitModule } from './gross-profit.js';
 import { FinancialMetricsModule } from './financial-metrics.js';
@@ -151,6 +154,8 @@ class HealthController {
     GrossProfitModule,
     FinancialMetricsModule,
     StoreSettingsModule,
+    StoreDeletionModule,
+    StoreTransferModule,
     StoreLayoutModule,
     RefundModule,
   ],
@@ -164,6 +169,59 @@ export async function createApp() {
     // Configured below instead, so the document upload route can carry a photo
     // without widening the limit for every other endpoint.
     bodyParser: false,
+  });
+  const appOrigin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
+  // Authenticate large-file routes before buffering their body. Nest guards
+  // still recheck the same identity/permissions in the actual endpoint.
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
+    if (
+      req.method !== 'POST' ||
+      !['/api/store-transfer/preview', '/api/store-transfer/import'].includes(req.url.split('?')[0])
+    ) {
+      next();
+      return;
+    }
+    if (req.headers.origin !== appOrigin || req.headers['x-eliza-request'] !== '1') {
+      res.status(403).json({ message: 'This request must come from the Eliza application.' });
+      return;
+    }
+    try {
+      const secret = cookie(req, 'eliza_session');
+      const session = secret
+        ? (
+            await app.get(Database).pool.query(
+              `SELECT (r.name='Owner' AND r.permissions ? 'settings.manage') AS owner
+         FROM sessions s JOIN employees e ON e.id=s.employee_id
+         JOIN roles r ON r.id=e.role_id AND r.store_id=e.store_id
+         JOIN devices d ON d.id=s.device_id AND d.store_id=e.store_id
+         WHERE s.token_hash=$1 AND s.expires_at>now() AND e.active AND d.active AND d.type='management'`,
+              [hash(secret)],
+            )
+          ).rows[0]
+        : null;
+      if (!session) {
+        res.status(401).json({ message: 'Please sign in to continue.' });
+        return;
+      }
+      if (!session.owner) {
+        res.status(403).json({ message: 'Only a store owner can manage store data.' });
+        return;
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Large store files use a dedicated parser. The ordinary JSON/document caps
+  // below remain unchanged for every other endpoint.
+  app.useBodyParser('json', {
+    limit: '52mb',
+    type: (req) =>
+      req.method === 'POST' &&
+      ['/api/store-transfer/preview', '/api/store-transfer/import'].includes(
+        req.url?.split('?')[0] ?? '',
+      ) &&
+      req.headers['content-type']?.split(';')[0].trim().toLowerCase() === 'application/json',
   });
   // Document photos only. Everything else keeps the tight default: `verify`
   // sees the fully buffered body, so the cap is enforced on actual bytes rather
@@ -191,7 +249,6 @@ export async function createApp() {
     );
   app.setGlobalPrefix('api');
   app.use(helmet());
-  const appOrigin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
   app.use((req: Request, res: Response, next: NextFunction) => {
     const started = Date.now();
     const requestId = randomUUID();

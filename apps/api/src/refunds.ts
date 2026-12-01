@@ -276,12 +276,9 @@ class RefundController {
             'Not enough recorded cash in this drawer. Ask a manager to add cash first.',
           );
       }
-      const number =
-        'RF-' +
-        (await c.query("SELECT nextval('refund_number_sequence')::text AS n")).rows[0].n.padStart(
-          6,
-          '0',
-        );
+      const number = (
+        await c.query("SELECT next_store_document_number($1,'refund') AS n", [a.storeId])
+      ).rows[0].n;
       const id = randomUUID();
       const receipt = {
         id,

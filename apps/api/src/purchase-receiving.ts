@@ -111,7 +111,7 @@ export async function receivePurchase(
   if (subtotal + tax > 99999999999n) throw new BadRequestException('Delivery total is too large.');
   const receipt = (
     await c.query(
-      `INSERT INTO goods_receipts(store_id,purchase_id,number,delivery_reference,notes,employee_id,device_id,subtotal,tax,total) VALUES($1,$2,'GR-'||lpad(nextval('goods_receipt_number_sequence')::text,6,'0'),$3,$4,$5,$6,$7,$8,$9) RETURNING id,number`,
+      `INSERT INTO goods_receipts(store_id,purchase_id,number,delivery_reference,notes,employee_id,device_id,subtotal,tax,total) VALUES($1,$2,next_store_document_number($1,'receipt'),$3,$4,$5,$6,$7,$8,$9) RETURNING id,number`,
       [
         store,
         id,

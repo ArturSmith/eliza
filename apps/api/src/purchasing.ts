@@ -1094,7 +1094,7 @@ export class PurchasingController {
       ? { id: b.id }
       : (
           await c.query(
-            `INSERT INTO purchases(store_id,supplier_id,number,supplier_reference,expected_date,notes,subtotal,tax,total,created_by,device_id,document_date,buyer_name,buyer_details,driver_name,driver_phone,goods_number,buyer_tax_number,gross_weight,document_vat,return_amount,document_comment) VALUES($1,$2,'PO-'||lpad(nextval('purchase_number_sequence')::text,6,'0'),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id`,
+            `INSERT INTO purchases(store_id,supplier_id,number,supplier_reference,expected_date,notes,subtotal,tax,total,created_by,device_id,document_date,buyer_name,buyer_details,driver_name,driver_phone,goods_number,buyer_tax_number,gross_weight,document_vat,return_amount,document_comment) VALUES($1,$2,next_store_document_number($1,'purchase'),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id`,
             [
               store,
               b.supplierId,

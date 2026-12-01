@@ -579,8 +579,9 @@ export class CheckoutController {
         approverId = manager.id;
       }
       const receiptId = randomUUID();
-      const sequence = (await client.query("SELECT nextval('receipt_sequence')::text AS n")).rows[0]
-        .n;
+      const receiptNumber = (
+        await client.query("SELECT next_store_document_number($1,'sale') AS n", [actor.storeId])
+      ).rows[0].n;
       const profile = (
         await client.query(
           'SELECT name,address,phone,business_number,receipt_footer FROM stores WHERE id=$1',
@@ -600,7 +601,7 @@ export class CheckoutController {
             }
           : {}),
         id: receiptId,
-        receiptNumber: `E-${sequence.padStart(7, '0')}`,
+        receiptNumber,
         createdAt: new Date().toISOString(),
         storeName: profile.name,
         storeAddress: profile.address,

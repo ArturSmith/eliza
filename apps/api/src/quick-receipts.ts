@@ -247,7 +247,7 @@ export class QuickReceipts {
           throw new BadRequestException('Delivery total is too large.');
         const purchase = (
           await c.query(
-            `INSERT INTO purchases(store_id,supplier_id,number,status,ordered_at,supplier_reference,notes,subtotal,tax,total,created_by,device_id,quick_receipt_shortcut_id) VALUES($1,$2,'PO-'||lpad(nextval('purchase_number_sequence')::text,6,'0'),'ordered',now(),$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,version`,
+            `INSERT INTO purchases(store_id,supplier_id,number,status,ordered_at,supplier_reference,notes,subtotal,tax,total,created_by,device_id,quick_receipt_shortcut_id) VALUES($1,$2,next_store_document_number($1,'purchase'),'ordered',now(),$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,version`,
             [
               a.storeId,
               q.supplier_id,

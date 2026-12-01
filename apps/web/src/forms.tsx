@@ -94,6 +94,7 @@ export function AuthForm({
 }) {
   useLanguage();
   const [setupToken, setSetupToken] = useState('');
+  const [importAfterCreation, setImportAfterCreation] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const mutation = useMutation({
     mutationFn: (body: unknown) =>
@@ -105,7 +106,7 @@ export function AuthForm({
       ),
     onSuccess: () => {
       queryClient.clear();
-      window.location.assign('/');
+      window.location.assign(setup && importAfterCreation ? '/settings?import=1#store-data' : '/');
     },
   });
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -166,6 +167,9 @@ export function AuthForm({
           <p className="muted">
             {setup ? t('Create your store owner account.') : t('Sign in to your store workspace.')}
           </p>
+          {new URLSearchParams(window.location.search).get('storeDeleted') === '1' && (
+            <p className="notice" role="status">{t('The store and its data have been deleted.')}</p>
+          )}
           <form onSubmit={submit}>
             {setup && (
               <>
@@ -245,6 +249,12 @@ export function AuthForm({
                   <input name="timezone" required defaultValue="Europe/Oslo" />
                 </Field>
               </div>
+            )}
+            {setup && (
+              <label className="auth-import-option">
+                <input type="checkbox" checked={importAfterCreation} onChange={event => setImportAfterCreation(event.target.checked)} />
+                <span>{t('Import data from another Eliza store after creation')}</span>
+              </label>
             )}
             <ErrorMessage error={error ?? mutation.error} />
             <Button disabled={mutation.isPending} className="full">

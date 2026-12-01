@@ -1,3 +1,5 @@
+import { StoreTransfer } from './store-transfer';
+import { StoreDeletion } from './store-deletion';
 import { formatQuantity } from './quantity-format';
 import { advancedFeatures } from './advanced-features';
 import { type ScaleBarcodeSettings, type TagDesign } from '@eliza/contracts';
@@ -6,7 +8,7 @@ import './store-settings.css';
 import { t, useLanguage, setLanguage, type Language } from './i18n';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, refresh } from './api';
+import { api, refresh, useSession } from './api';
 import { Field, ErrorMessage } from './forms';
 import { Button } from './components/ui/button';
 type Profile = {
@@ -50,6 +52,7 @@ export function StoreSettingsPage() {
 }
 function Editor({ profile }: { profile: Profile }) {
   const language = useLanguage();
+  const session = useSession().data;
   const [value, setValue] = useState(profile),
     [customNoSales, setCustomNoSales] = useState(
       ![14, 30, 60, 90].includes(profile.noSalesThresholdDays),
@@ -85,6 +88,8 @@ function Editor({ profile }: { profile: Profile }) {
         <a href="#scale-barcodes">{t('Scale barcodes')}</a>
         <a href="#price-tag-design">{t('Price tag design')}</a>
         <a href="#receipt-settings">{t('Receipts')}</a>
+        {session?.user.role === 'Owner' && <a href="#store-data">{t('Store data')}</a>}
+        {session?.user.role === 'Owner' && <a href="#store-deletion">{t('Delete store')}</a>}
       </nav>
       <form
         className="store-settings-form"
@@ -505,6 +510,8 @@ function Editor({ profile }: { profile: Profile }) {
           </div>
         </fieldset>
       </form>
+      <StoreTransfer />
+      <StoreDeletion name={profile.name} version={profile.version} />
     </div>
   );
 }

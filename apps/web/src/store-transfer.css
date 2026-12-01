@@ -1,0 +1,131 @@
+.store-transfer {
+  grid-column: 2;
+}
+.store-transfer-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.store-transfer-options > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.store-transfer-options h3,
+.store-transfer-options p {
+  margin: 0;
+}
+.store-transfer-options p {
+  line-height: 1.6;
+}
+.store-transfer-options .button {
+  margin-top: auto;
+}
+.store-transfer-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.store-transfer-preview {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--page);
+  border: 1px solid var(--border);
+}
+.store-transfer-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.store-transfer-preview-heading h3 {
+  margin: 0;
+}
+.store-transfer-preview dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.store-transfer-preview dl > div {
+  background: white;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.store-transfer-preview dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.store-transfer-preview dd {
+  margin: 8px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+.store-transfer-preview p,
+.store-transfer-note {
+  line-height: 1.6;
+}
+.store-transfer-note {
+  margin-top: 20px !important;
+  font-size: 13px;
+}
+.store-transfer-success {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+}
+.store-transfer-success p {
+  line-height: 1.6;
+}
+.store-transfer-success > a {
+  grid-column: 2;
+  justify-self: start;
+}
+@media (max-width: 800px) {
+  .store-transfer {
+    grid-column: 1;
+  }
+}
+@media (max-width: 600px) {
+  .store-transfer-options {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .store-transfer-preview dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.auth-import-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.5;
+  margin: 20px 0;
+  font-size: 14px;
+}
+.auth-import-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.store-transfer-options > div > h3,
+.store-transfer-options > div > p {
+  margin: 0;
+}
+.store-transfer-success {
+  margin-bottom: 24px;
+}
+.store-transfer-preview {
+  scroll-margin-top: 24px;
+}

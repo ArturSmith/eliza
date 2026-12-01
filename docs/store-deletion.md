@@ -1,0 +1,13 @@
+# Deleting a store
+
+An Owner with `settings.manage` can use **Settings → Delete store**. The confirmation requires the saved store name and the current owner's password. Managers with settings permission cannot delete a store. A stale settings version, incorrect name/password, foreign origin or foreign store ID is rejected. Password attempts use database-backed throttling.
+
+**Download store data** exports a consistent JSON snapshot of store-owned tables without password hashes or access tokens. This is the same portable file available in **Settings → Store data**, and it can be imported into a new empty store. It does not restore authentication or replace a full PostgreSQL backup; see [Store transfer](store-transfer.md). The export can contain employee and business information and should be stored privately.
+
+`POST /api/store-profile/delete` derives authorization from the live session, locks its owner/session/role/device and store, then removes only that store's rows in one transaction. No external Customer App or Firebase accounts are deleted: those identities may be used at other stores. Store memberships, points, gift progress, campaigns, news and QR authorizations in the platform database are removed. Sessions and device access for the store are revoked. An organization is removed only when it has no stores left.
+
+Migration `0071_store_deletion.sql` preserves all existing foreign keys and cascade rules. History triggers permit DELETE only when `eliza.deleting_store` equals the row's store ID. The API sets that value transaction-locally only after owner/password/name/version checks. UPDATE protection remains unchanged, and the exception expires on commit or rollback. Mutable markdown-to-sale links are cleared to break their dependency cycle; other tables are deleted child-first using the database FK graph. An unknown dependency cycle fails closed. Nothing is truncated and no trigger is disabled. Schema/table structures remain.
+
+On success the browser discards cached queries, clears store authentication cookies and returns to login. The deleted owner email can be registered again when self-registration is enabled. Other stores and their owner accounts continue to work.
+
+Verification: `tests/store-deletion.integration.test.ts` uses a disposable database and real sales, receipts, batches, completed counts and loyalty entries. It verifies permissions, tenant isolation, export redaction, full rollback after an injected failure, session revocation, organization retention/removal and re-registration. `tests/e2e/store-deletion.spec.ts` verifies download, cancellation, confirmation, incorrect password and deletion through the mobile UI. Deployment must run normal database migrations before serving the updated API.

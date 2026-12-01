@@ -153,3 +153,39 @@
   line-height: 1.8;
   margin-bottom: 16px;
 }
+
+.store-deletion {
+  grid-column: 2;
+  border-color: #d7a4a4;
+}
+.store-deletion > p {
+  line-height: 1.6;
+  margin: 0 0 1rem;
+}
+.store-deletion-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.store-deletion-confirmation fieldset {
+  display: grid;
+  gap: 20px;
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+  min-width: 0;
+}
+.store-deletion .store-deletion-actions + p {
+  margin-top: 16px;
+}
+@media (max-width: 500px) {
+  .store-deletion-actions .button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 800px) {
+  .store-deletion {
+    grid-column: 1;
+  }
+}
