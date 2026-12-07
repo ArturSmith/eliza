@@ -207,3 +207,30 @@
 .device-entry > header .eliza-logo {
   font-size: 28px;
 }
+.device-store-policy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+  border: 1px solid var(--border);
+  background: var(--page);
+  padding: 20px;
+  border-radius: 12px;
+}
+.device-store-policy h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.device-store-policy > .error {
+  grid-column: 1/-1;
+}
+@media (max-width: 640px) {
+  .device-store-policy {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .device-store-policy > .button {
+    justify-self: start;
+    white-space: normal;
+  }
+}

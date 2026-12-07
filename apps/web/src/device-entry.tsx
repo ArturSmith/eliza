@@ -128,7 +128,7 @@ export function DeviceEntry({ canRegister = false }: { canRegister?: boolean }) 
                 <p className="notice">
                   <MapPin size={18} />
                   {t(
-                    'Allow location access when asked. This first location becomes the allowed area for this device (250 m). A manager can change it in Devices.',
+                    'Allow location access when asked. A shop-wide location rule applies to this connection too. Otherwise the device uses its first location (250 m).',
                   )}
                 </p>
                 {selected === 'pos' && (
@@ -224,7 +224,7 @@ export function DeviceLocationBoundary({
           <ErrorMessage error={query.error ?? blocked} />
           <p className="muted">
             {t(
-              'Return to an allowed place or ask a manager to update this device’s location rule.',
+              'Return to an allowed place or ask a manager to review the shop’s location settings.',
             )}
           </p>
           <Button disabled={query.isFetching} onClick={() => void query.refetch()}>

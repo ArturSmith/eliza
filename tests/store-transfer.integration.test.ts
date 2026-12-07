@@ -138,6 +138,9 @@ describe.sequential('store data portability', () => {
         })
       ).status,
     ).toBe(201);
+    expect(
+      (await a.request('/device-locations/policy', { required: true, version: 1 }, 'PATCH')).status,
+    ).toBe(200);
     employeeA = session.user.id;
     storeB = (await b.request('/auth/session')).body.store.id;
     roleA = (await a.request('/team/roles')).body.find((r: any) => r.name === 'Owner').id;
@@ -432,6 +435,8 @@ describe.sequential('store data portability', () => {
     const imported = await b.request('/store-transfer/import', body);
     expect(imported.status).toBe(200);
     expect(imported.body.imported).toBe(true);
+    expect((await a.request('/device-locations/policy')).body.required).toBe(true);
+    expect((await b.request('/device-locations/policy')).body.required).toBe(false);
     const after = await tenantRows(storeB);
     expect((await b.request('/store-transfer/import', body)).body).toEqual(imported.body);
     expect(await tenantRows(storeB)).toEqual(after);

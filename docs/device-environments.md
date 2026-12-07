@@ -6,6 +6,16 @@ For Checkout, the initial email/password connects the device only. Cashiers stil
 
 ## Location rules
 
+### Shop-wide rule
+
+In **Devices → Allowed store locations**, add a point using latitude and longitude (or Use current location), choose its radius, then select **Restrict all shop access**. One point is sufficient for a single shop; multiple places are supported. Enabling requires `devices.manage`, a current policy version and an accurate current position inside an approved area, to avoid locking the manager out accidentally.
+
+Migration `0075_store_location_policy.sql` defaults this setting to off. Once enabled it applies to every employee workspace, including management and all existing/future checkout devices. It takes precedence over individual device rules. A device set to No location restriction cannot bypass it. Email/password login checks the shop rule after validating the account and before creating either a device or session. PIN/employee QR unlock and protected API requests enforce it as well, including session-only requests without a device cookie. New browser profiles do not get an exception. A location change is checked against the current saved policy before enrollment can finish, even if enrollment waited for a manager's edit.
+
+The policy is versioned and audited. The last allowed place cannot be removed while it is enabled. Disabling it requires an authorized manager who is currently in an allowed area; it is not an outside-area recovery bypass. Editing places can immediately block this browser too. After disabling, the prior individual device rules apply again. Other shops are unaffected. Importing store data preserves the target shop's access policy instead of copying the source policy and unexpectedly blocking the importing owner; the named places are still included in the data file.
+
+### Individual device rules
+
 Migration `0073_device_location.sql` preserves existing devices with `location_mode = 'none'`. Managers can enable rules gradually in **Devices → Manage device → Location access**. New browser devices save their first accurate location automatically with a 250 metre radius.
 
 Available rules:
@@ -18,7 +28,7 @@ The browser must have location permission and use HTTPS (localhost is suitable f
 
 The client checks location on entry, on focus, and every 30 seconds while working, reusing coordinates for up to 20 seconds for ordinary requests. The server requires a reported position no more than 90 seconds old and checks protected API requests independently of the interface. Missing, inaccurate, stale, or outside positions prevent the operation. A blocked screen supports a fresh location retry without losing the device registration. Management sessions are checked even when the device cookie is absent. Account authentication and per-action permissions still apply.
 
-Only the saved device origin and named allowed places are stored. Ordinary location readings are not kept as a movement history. Audit entries record rule changes; a manually changed origin is included in the device-update audit. Exported store data includes configured places. Imported historical devices are inactive and their location rules are reset; the importing owner's current device retains its own location rule.
+Only the saved device origin and named allowed places are stored. Ordinary location readings are not kept as a movement history. Audit entries record rule changes; a manually changed origin is included in the device-update audit. Exported store data includes configured places. Imported historical devices are inactive and their location rules are reset; the importing owner's current device and the target shop retain their own access policies.
 
 ## Limits and recovery
 
@@ -26,7 +36,7 @@ Browser coordinates can be spoofed. This is an additional access restriction, no
 
 A manager who leaves an allowed area must return there or use another authorized management device to change the rule. Do not remove the last accessible management device's allowed area without planning recovery. No new unauthenticated recovery endpoint is introduced.
 
-The existing isolated native desktop prototype (`ELIZA_DESKTOP=true`, validated loopback-only configuration) retains offline operation without browser geolocation. Customer App service-to-service integration and the separately paired phone-scanner flow retain their own authentication and do not enroll new platform workspaces.
+The existing isolated native desktop prototype (`ELIZA_DESKTOP=true`, validated loopback-only configuration) retains offline operation without browser geolocation when the shop-wide rule is off. A shop-wide rule has no desktop bypass; if enabled it still requires a precise position and may be unusable on a device without geolocation support. Customer App service-to-service integration and the separately paired phone-scanner flow retain their own authentication and do not enroll new platform workspaces.
 
 ## Deployment and verification
 

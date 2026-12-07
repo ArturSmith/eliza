@@ -3133,5 +3133,20 @@
   "This product is not approved for cash payment.": "Для этого товара оплата из кассы не разрешена.",
   "This purchase was paid from a register. Its cash payment cannot be removed by changing payment status.": "Закупка оплачена из кассы. Изменение статуса оплаты не может отменить кассовую выплату.",
   "Confirm delivery and pay": "Принять и оплатить поставку",
-  "Refresh": "Обновить"
+  "Refresh": "Обновить",
+  "Shop-wide location restriction": "Ограничение входа для всего магазина",
+  "This device follows the shop’s allowed locations. Individual device rules are not used while the shop-wide restriction is enabled.": "Это устройство использует разрешённые места магазина. Пока общее ограничение включено, индивидуальные правила устройств не применяются.",
+  "Set the shop’s latitude, longitude and allowed radius below. Enable the shop-wide restriction to apply it to all employee workspaces and new devices.": "Укажите ниже широту, долготу и допустимый радиус. Включите общее ограничение, чтобы оно действовало во всех рабочих средах сотрудников, включая новые устройства.",
+  "Enabled for everyone: managers, cashiers and every new device. Individual device rules are replaced by the shop rule.": "Включено для всех: менеджеров, кассиров и каждого нового устройства. Индивидуальные правила устройств заменены общим правилом магазина.",
+  "Disabled. Access currently follows individual device rules.": "Выключено. Доступ определяется индивидуальными правилами устройств.",
+  "Disable shop restriction": "Отключить общее ограничение",
+  "Restrict all shop access": "Ограничить все входы в магазин",
+  "To enable this rule, add an allowed place and be inside its radius. Afterwards sign-in and work in this shop require an accurate location, including in a new browser.": "Для включения добавьте разрешённое место и находитесь в его радиусе. После этого вход и работа в магазине потребуют точного местоположения, в том числе в новом браузере.",
+  "Allow location access when asked. A shop-wide location rule applies to this connection too. Otherwise the device uses its first location (250 m).": "Разрешите доступ к геолокации. Общее правило магазина действует и на это подключение. Если оно не задано, устройство привязывается к первой точке с радиусом 250 м.",
+  "Return to an allowed place or ask a manager to review the shop’s location settings.": "Вернитесь в разрешённое место или попросите менеджера проверить настройки местоположения магазина.",
+  "Sign-in and work in this shop are only allowed at its approved locations.": "Вход и работа в этом магазине разрешены только в указанных менеджером местах.",
+  "This shop is no longer available. Contact its owner.": "Магазин больше недоступен. Обратитесь к владельцу.",
+  "Add an allowed store location before enabling the shop-wide restriction.": "Добавьте разрешённое место перед включением общего ограничения магазина.",
+  "Your current location must be inside an allowed store location before enabling this rule.": "Для включения этого правила ваше текущее местоположение должно находиться в разрешённом радиусе магазина.",
+  "Changes to allowed places apply to every device immediately, including this browser. Keep at least one accessible place.": "Изменения разрешённых мест сразу применяются ко всем устройствам, включая этот браузер. Сохраняйте хотя бы одно доступное место."
 }

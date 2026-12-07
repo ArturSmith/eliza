@@ -1,4 +1,4 @@
-import { readPosition } from './device-location.js';
+import { readPosition, checkStoreLocation } from './device-location.js';
 import {
   Body,
   Controller,
@@ -205,6 +205,7 @@ export class RegisterService {
     const position = process.env.ELIZA_DESKTOP === 'true' ? null : readPosition(req);
     const secret = token();
     const result = await this.operations.transaction(async (client) => {
+      await checkStoreLocation(client, req, store.id, true);
       const existing = (
         await client.query("SELECT id FROM devices WHERE token_hash=$1 AND type='pos'", [
           hash(cookie(req, 'eliza_register')),

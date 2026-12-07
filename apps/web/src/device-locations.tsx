@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { MapPin, LocateFixed, Plus, Pencil, Trash2 } from 'lucide-react';
 import type { Device } from '@eliza/contracts';
-import { api, refresh } from './api';
+import { api, queryClient, refresh } from './api';
 import { getDevicePosition } from './device-position';
 import { t, useLanguage } from './i18n';
 import { Button } from './components/ui/button';
@@ -17,6 +17,12 @@ type Place = {
   radius: number;
   version: number;
 };
+type StoreLocationPolicy = { required: boolean; version: number };
+export const useStoreLocationPolicy = () =>
+  useQuery({
+    queryKey: ['store-location-policy'],
+    queryFn: () => api<StoreLocationPolicy>('/device-locations/policy'),
+  });
 export function DeviceLocationFields({
   device,
   onChange,
@@ -24,6 +30,7 @@ export function DeviceLocationFields({
   device: Device;
   onChange: (device: Device) => void;
 }) {
+  const policy = useStoreLocationPolicy();
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -46,6 +53,19 @@ export function DeviceLocationFields({
       setBusy(false);
     }
   }
+  if (policy.isPending) return <p className="muted">{t('Loading…')}</p>;
+  if (policy.error) return <ErrorMessage error={policy.error} />;
+  if (policy.data?.required)
+    return (
+      <section className="device-location-settings">
+        <h3>{t('Shop-wide location restriction')}</h3>
+        <p className="muted">
+          {t(
+            'This device follows the shop’s allowed locations. Individual device rules are not used while the shop-wide restriction is enabled.',
+          )}
+        </p>
+      </section>
+    );
   return (
     <section className="device-location-settings">
       <h3>{t('Location access')}</h3>
@@ -101,6 +121,24 @@ export function DeviceLocationFields({
 }
 export function DeviceLocations() {
   useLanguage();
+  const policy = useStoreLocationPolicy();
+  const changePolicy = useMutation({
+    mutationFn: async (required: boolean) => {
+      const headers: Record<string, string> = required
+        ? { 'X-Eliza-Location': JSON.stringify(await getDevicePosition(true)) }
+        : {};
+      return api<StoreLocationPolicy>(
+        '/device-locations/policy',
+        { required, version: policy.data!.version },
+        'PATCH',
+        headers,
+      );
+    },
+    onSuccess: (value) => {
+      queryClient.setQueryData(['store-location-policy'], value);
+      void refresh();
+    },
+  });
   const list = useQuery({
     queryKey: ['device-locations'],
     queryFn: () => api<Place[]>('/device-locations'),
@@ -153,7 +191,7 @@ export function DeviceLocations() {
           <h2>{t('Allowed store locations')}</h2>
           <p className="muted">
             {t(
-              'Add places here, then select Allowed store locations in a device’s access settings.',
+              'Set the shop’s latitude, longitude and allowed radius below. Enable the shop-wide restriction to apply it to all employee workspaces and new devices.',
             )}
           </p>
         </div>
@@ -169,9 +207,41 @@ export function DeviceLocations() {
           {t('Add location')}
         </Button>
       </div>
+      <div className="device-store-policy">
+        <div>
+          <h3>{t('Shop-wide location restriction')}</h3>
+          <p className="muted">
+            {policy.isPending
+              ? t('Loading…')
+              : policy.data?.required
+                ? t(
+                    'Enabled for everyone: managers, cashiers and every new device. Individual device rules are replaced by the shop rule.',
+                  )
+                : t('Disabled. Access currently follows individual device rules.')}
+          </p>
+        </div>
+        {policy.data && (
+          <Button
+            variant={policy.data.required ? 'outline' : 'default'}
+            disabled={changePolicy.isPending || (!policy.data.required && !list.data?.length)}
+            onClick={() => changePolicy.mutate(!policy.data!.required)}
+          >
+            {t(
+              changePolicy.isPending
+                ? 'Saving…'
+                : policy.data.required
+                  ? 'Disable shop restriction'
+                  : 'Restrict all shop access',
+            )}
+          </Button>
+        )}
+        <ErrorMessage error={policy.error ?? changePolicy.error} />
+      </div>
       <p className="muted">
         {t(
-          'New devices use their first location with a 250 m radius. Existing devices keep access until you enable a rule. Location permission and an accurate position are required.',
+          policy.data?.required
+            ? 'Changes to allowed places apply to every device immediately, including this browser. Keep at least one accessible place.'
+            : 'To enable this rule, add an allowed place and be inside its radius. Afterwards sign-in and work in this shop require an accurate location, including in a new browser.',
         )}
       </p>
       <ErrorMessage error={list.error} />

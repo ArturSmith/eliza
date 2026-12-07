@@ -67,6 +67,42 @@ export function inside(
     distanceMeters(position, place) + position.accuracy <= place.radius
   );
 }
+// A store rule applies before any per-device rule, including first enrollment.
+export async function checkStoreLocation(
+  c: Pick<PoolClient, 'query'>,
+  req: Request,
+  storeId: string,
+  lock = false,
+): Promise<boolean> {
+  // Read the policy after acquiring the lock: place edits may have committed
+  // while enrollment was waiting, and need a fresh READ COMMITTED snapshot.
+  if (lock) await c.query('SELECT id FROM stores WHERE id=$1 FOR SHARE', [storeId]);
+  const store = (
+    await c.query(
+      `SELECT s.location_required,
+    COALESCE((SELECT jsonb_agg(jsonb_build_object('latitude',p.latitude,'longitude',p.longitude,'radius',p.radius)) FROM device_locations p WHERE p.store_id=s.id),'[]'::jsonb) AS places
+    FROM stores s WHERE s.id=$1`,
+      [storeId],
+    )
+  ).rows[0];
+  if (!store)
+    throw new DeviceLocationError(
+      'DEVICE_LOCATION_OUTSIDE',
+      'This shop is no longer available. Contact its owner.',
+    );
+  if (!store.location_required) return false;
+  const position = readPosition(req);
+  if (
+    !store.places.some((p: { latitude: number; longitude: number; radius: number }) =>
+      inside(position, p),
+    )
+  )
+    throw new DeviceLocationError(
+      'DEVICE_LOCATION_OUTSIDE',
+      'Sign-in and work in this shop are only allowed at its approved locations.',
+    );
+  return true;
+}
 export type LocationDevice = {
   id: string;
   store_id: string;
@@ -80,6 +116,7 @@ export async function checkDeviceLocation(
   req: Request,
   device: LocationDevice,
 ) {
+  if (await checkStoreLocation(c, req, device.store_id)) return;
   if (device.location_mode === 'none' || process.env.ELIZA_DESKTOP === 'true') return;
   const position = readPosition(req);
   const places =
@@ -118,8 +155,7 @@ export function deviceLocationMiddleware(pool: Pool) {
     if (
       !path.startsWith('/api/') ||
       publicPaths.has(path) ||
-      path.startsWith('/api/integrations/') ||
-      process.env.ELIZA_DESKTOP === 'true'
+      path.startsWith('/api/integrations/')
     ) {
       next();
       return;

@@ -24,6 +24,8 @@ export const stores = pgTable('stores', {
   currency: text('currency').notNull(),
   timezone: text('timezone').notNull(),
   advancedFeaturesEnabled: boolean('advanced_features_enabled').notNull().default(false),
+  locationRequired: boolean('location_required').notNull().default(false),
+  locationPolicyVersion: integer('location_policy_version').notNull().default(1),
 });
 export const roles = pgTable('roles', {
   id: id(),

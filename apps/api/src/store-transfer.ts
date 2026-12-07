@@ -259,7 +259,17 @@ class StoreTransferController {
         tagDesignSchema.parse(file.store.tag_design);
         const settings = metadata.tables
           .get('stores')!
-          .filter((c) => !['id', 'organization_id', 'name', 'settings_version'].includes(c.name));
+          .filter(
+            (c) =>
+              ![
+                'id',
+                'organization_id',
+                'name',
+                'settings_version',
+                'location_required',
+                'location_policy_version',
+              ].includes(c.name),
+          );
         await client.query(
           `UPDATE stores SET ${settings.map((c, i) => quote(c.name) + '=$' + (i + 2)).join(',')},settings_version=settings_version+1 WHERE id=$1`,
           [

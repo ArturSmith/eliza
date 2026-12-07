@@ -1,3 +1,4 @@
+import { inside, readPosition } from './device-location.js';
 import {
   Body,
   Controller,
@@ -35,6 +36,65 @@ class DeviceLocationsController {
     private database: Database,
     private operations: Operations,
   ) {}
+  @Get('policy') @Require('devices.manage') async policy(@Req() req: AuthRequest) {
+    return (
+      await this.database.pool.query(
+        'SELECT location_required AS required,location_policy_version AS version FROM stores WHERE id=$1',
+        [req.context.store.id],
+      )
+    ).rows[0];
+  }
+  @Patch('policy') @Require('devices.manage') async setPolicy(
+    @Body() input: unknown,
+    @Req() req: AuthRequest,
+  ) {
+    const b = parse(
+      z.object({ required: z.boolean(), version: z.number().int().positive() }).strict(),
+      input,
+    );
+    const { store, user, device } = req.context;
+    return this.operations.transaction(async (c) => {
+      const old = (
+        await c.query(
+          'SELECT location_required,location_policy_version FROM stores WHERE id=$1 FOR UPDATE',
+          [store.id],
+        )
+      ).rows[0];
+      if (old.location_policy_version !== b.version)
+        throw new ConflictException('Location settings changed. Reload and try again.');
+      if (b.required) {
+        const places = (
+          await c.query(
+            'SELECT latitude,longitude,radius FROM device_locations WHERE store_id=$1',
+            [store.id],
+          )
+        ).rows;
+        if (!places.length)
+          throw new BadRequestException(
+            'Add an allowed store location before enabling the shop-wide restriction.',
+          );
+        const position = readPosition(req);
+        if (!places.some((p) => inside(position, p)))
+          throw new BadRequestException(
+            'Your current location must be inside an allowed store location before enabling this rule.',
+          );
+      }
+      const row = (
+        await c.query(
+          'UPDATE stores SET location_required=$2,location_policy_version=location_policy_version+1 WHERE id=$1 RETURNING location_required AS required,location_policy_version AS version',
+          [store.id, b.required],
+        )
+      ).rows[0];
+      await audit(
+        c,
+        { storeId: store.id, employeeId: user.id, deviceId: device.id },
+        'Store location policy updated',
+        store.id,
+        { before: old.location_required, required: b.required },
+      );
+      return row;
+    });
+  }
   @Get() @Require('devices.manage') async list(@Req() req: AuthRequest) {
     return (
       await this.database.pool.query(
@@ -120,12 +180,14 @@ class DeviceLocationsController {
       ).rowCount;
       if (
         !other &&
-        (
-          await c.query(
-            "SELECT 1 FROM devices WHERE store_id=$1 AND active AND removed_at IS NULL AND location_mode='places' LIMIT 1",
-            [store.id],
-          )
-        ).rowCount
+        ((await c.query('SELECT location_required FROM stores WHERE id=$1', [store.id])).rows[0]
+          .location_required ||
+          (
+            await c.query(
+              "SELECT 1 FROM devices WHERE store_id=$1 AND active AND removed_at IS NULL AND location_mode='places' LIMIT 1",
+              [store.id],
+            )
+          ).rowCount)
       )
         throw new BadRequestException(
           'Add another allowed place or change device rules before removing the last place.',

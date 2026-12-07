@@ -1,4 +1,4 @@
-import { readPosition, checkDeviceLocation } from './device-location.js';
+import { readPosition, checkDeviceLocation, checkStoreLocation } from './device-location.js';
 import { readOnboarding, saveOnboarding } from './onboarding.js';
 import {
   Body,
@@ -157,6 +157,7 @@ export class AuthService {
       isNew = false;
     try {
       await client.query('BEGIN');
+      await checkStoreLocation(client, req, user.storeId, true);
       const actor = (
         await client.query(
           `SELECT e.id FROM employees e WHERE e.id=$1 AND e.store_id=$2 AND e.active FOR SHARE`,
@@ -285,8 +286,8 @@ export class AuthController {
       return { type: 'management', registered: false, locationRequired: false };
     const device = (
       await this.database.pool.query(
-        `SELECT type,active,location_mode FROM devices WHERE removed_at IS NULL AND (token_hash=$1 OR token_hash=$2)
-      ORDER BY CASE WHEN token_hash=$1 THEN 0 ELSE 1 END LIMIT 1`,
+        `SELECT d.type,d.active,d.location_mode,s.location_required FROM devices d JOIN stores s ON s.id=d.store_id WHERE d.removed_at IS NULL AND (d.token_hash=$1 OR d.token_hash=$2)
+      ORDER BY CASE WHEN d.token_hash=$1 THEN 0 ELSE 1 END LIMIT 1`,
         [hash(register), hash(management)],
       )
     ).rows[0];
@@ -295,7 +296,9 @@ export class AuthController {
       registered: !!device,
       blocked: device ? !device.active : false,
       locationRequired:
-        !!device?.active && device.location_mode !== 'none' && process.env.ELIZA_DESKTOP !== 'true',
+        !!device?.active &&
+        (device.location_required ||
+          (device.location_mode !== 'none' && process.env.ELIZA_DESKTOP !== 'true')),
     };
   }
   @Get('location-check') async locationCheck(@Req() req: Request) {

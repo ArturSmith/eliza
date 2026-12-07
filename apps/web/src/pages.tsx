@@ -1,4 +1,4 @@
-import { DeviceLocations, DeviceLocationFields } from './device-locations';
+import { DeviceLocations, DeviceLocationFields, useStoreLocationPolicy } from './device-locations';
 import { PhoneScannerDeviceCard } from './phone-scanner';
 import { productDisplayName } from '@eliza/contracts';
 import { ProductCatalogCard } from './product-catalog-card';
@@ -977,6 +977,7 @@ export function AuditPage() {
 }
 export function DevicesPage() {
   useLanguage();
+  const locationPolicy = useStoreLocationPolicy();
   const query = useDevices();
   const session = useSession().data!;
   const [edit, setEdit] = useState<Device | null>(null);
@@ -1068,11 +1069,13 @@ export function DevicesPage() {
               {d.id === session.device.id ? t(' · This device') : ''}
             </p>
             <p className="muted">
-              {d.locationMode === 'none'
-                ? t('No location restriction')
-                : d.locationMode === 'places'
-                  ? t('Allowed store locations')
-                  : `${t('First connection location')} · ${d.locationRadius} ${t('metres')}`}
+              {locationPolicy.data?.required
+                ? t('Shop-wide location restriction')
+                : d.locationMode === 'none'
+                  ? t('No location restriction')
+                  : d.locationMode === 'places'
+                    ? t('Allowed store locations')
+                    : `${t('First connection location')} · ${d.locationRadius} ${t('metres')}`}
             </p>
             <small>
               {t('Added ')}
