@@ -1,3 +1,4 @@
+import { readPosition, checkDeviceLocation } from './device-location.js';
 import { readOnboarding, saveOnboarding } from './onboarding.js';
 import {
   Body,
@@ -15,6 +16,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { z } from 'zod';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { loginSchema, permissions, setupSchema, cashierPermissions } from '@eliza/contracts';
@@ -142,95 +144,132 @@ export class AuthService {
       throw new UnauthorizedException('Email or password is incorrect.');
     return user;
   }
-  async issue(user: { id: string; storeId: string }, req: Request, res: Response) {
-    const secret = token();
-    const newDeviceToken = token();
-    const device = await this.database.db.transaction(async (tx) => {
-      const registerToken = cookie(req, 'eliza_register');
-      const registerDevice = registerToken
-        ? await tx
-            .select()
-            .from(devices)
-            .where(
-              and(
-                eq(devices.tokenHash, hash(registerToken)),
-                eq(devices.storeId, user.storeId),
-                sql`${devices.removedAt} IS NULL`,
-              ),
-            )
-        : [];
-      const [existing] = registerDevice.length
-        ? registerDevice
-        : await tx
-            .select()
-            .from(devices)
-            .where(
-              and(
-                eq(devices.tokenHash, hash(cookie(req, 'eliza_device'))),
-                eq(devices.storeId, user.storeId),
-                sql`${devices.removedAt} IS NULL`,
-              ),
-            );
-      if (existing && !existing.active)
+  async issue(
+    user: { id: string; storeId: string },
+    req: Request,
+    res: Response,
+    environment: 'management' | 'pos' | 'price_tags' | 'price_check' = 'management',
+  ) {
+    const secret = token(),
+      newDeviceToken = token();
+    const client = await this.database.pool.connect();
+    let device: any,
+      isNew = false;
+    try {
+      await client.query('BEGIN');
+      const actor = (
+        await client.query(
+          `SELECT e.id FROM employees e WHERE e.id=$1 AND e.store_id=$2 AND e.active FOR SHARE`,
+          [user.id, user.storeId],
+        )
+      ).rows[0];
+      if (!actor) throw new UnauthorizedException('Your access changed. Sign in again.');
+      const assigned = (
+        await client.query(
+          `SELECT r.permissions FROM roles r WHERE r.store_id=$1 AND (r.id=(SELECT role_id FROM employees WHERE id=$2) OR EXISTS(SELECT 1 FROM employee_roles er WHERE er.employee_id=$2 AND er.role_id=r.id AND er.store_id=$1)) FOR SHARE OF r`,
+          [user.storeId, user.id],
+        )
+      ).rows;
+      const access = [...new Set(assigned.flatMap((r) => r.permissions))];
+      device = (
+        await client.query(
+          `SELECT * FROM devices WHERE store_id=$1 AND removed_at IS NULL AND (token_hash=$2 OR token_hash=$3)
+        ORDER BY CASE WHEN token_hash=$2 THEN 0 ELSE 1 END LIMIT 1 FOR UPDATE`,
+          [user.storeId, hash(cookie(req, 'eliza_register')), hash(cookie(req, 'eliza_device'))],
+        )
+      ).rows[0];
+      if (device && !device.active)
         throw new UnauthorizedException('This device has been blocked. Contact the store owner.');
-      if (existing && existing.type !== 'management')
+      if (device && device.type !== environment)
         throw new UnauthorizedException(
           'This device is assigned to another workspace. Ask a manager to change it in Devices.',
         );
-      const device =
-        existing ??
-        (
-          await tx
-            .insert(devices)
-            .values({
-              storeId: user.storeId,
-              name: 'Management browser',
-              type: 'management',
-              tokenHash: hash(newDeviceToken),
-            })
-            .returning()
-        )[0];
-      if (!existing)
-        await tx.insert(audits).values({
-          storeId: user.storeId,
-          employeeId: user.id,
-          deviceId: device.id,
-          action: 'Device registered',
-          entityId: device.id,
-          details: { name: device.name, type: device.type },
-        });
-      await tx.insert(sessions).values({
-        tokenHash: hash(secret),
-        employeeId: user.id,
-        deviceId: device.id,
-        expiresAt: new Date(Date.now() + 12 * 3600_000),
-      });
-      return {
-        device,
-        isNew: !existing,
-        clearWorkspace: !existing || Boolean(registerToken && !registerDevice.length),
-      };
-    });
+      if (device) await checkDeviceLocation(client, req, device);
+      else {
+        if (!access.includes('devices.manage'))
+          throw new ForbiddenException(
+            'A manager must connect new devices. Ask your manager to connect this browser first.',
+          );
+        const position = process.env.ELIZA_DESKTOP === 'true' ? null : readPosition(req);
+        const names = {
+          management: 'Management browser',
+          pos: 'Checkout',
+          price_tags: 'Price Tags',
+          price_check: 'Price checker',
+        };
+        device = (
+          await client.query(
+            `INSERT INTO devices(store_id,name,type,token_hash,location_mode,origin_latitude,origin_longitude)
+          VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+            [
+              user.storeId,
+              names[environment],
+              environment,
+              hash(newDeviceToken),
+              position ? 'origin' : 'none',
+              position?.latitude ?? null,
+              position?.longitude ?? null,
+            ],
+          )
+        ).rows[0];
+        isNew = true;
+        await client.query(
+          `INSERT INTO audits(store_id,employee_id,device_id,action,entity_id,details) VALUES($1,$2,$3,'Device registered',$3,$4)`,
+          [
+            user.storeId,
+            user.id,
+            device.id,
+            JSON.stringify({
+              name: device.name,
+              type: device.type,
+              locationMode: device.location_mode,
+            }),
+          ],
+        );
+      }
+      if (environment === 'management')
+        await client.query(
+          "INSERT INTO sessions(token_hash,employee_id,device_id,expires_at) VALUES($1,$2,$3,now()+interval '12 hours')",
+          [hash(secret), user.id, device.id],
+        );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
     const options = {
       httpOnly: true,
       sameSite: 'strict' as const,
       secure: process.env.NODE_ENV === 'production' && process.env.ELIZA_DESKTOP !== 'true',
       path: '/api',
     };
-    res.cookie('eliza_session', secret, { ...options, maxAge: 12 * 3600_000 });
-    if (device.isNew)
-      res.cookie('eliza_device', newDeviceToken, { ...options, maxAge: 365 * 86400_000 });
-    else if (!cookie(req, 'eliza_device') && cookie(req, 'eliza_register'))
-      res.cookie('eliza_device', cookie(req, 'eliza_register'), {
-        ...options,
-        maxAge: 365 * 86400_000,
-      });
-    if (device.clearWorkspace) {
-      res.clearCookie('eliza_register', { path: '/api' });
-      res.clearCookie('eliza_pos_session', { path: '/api' });
-      res.clearCookie('eliza_price_tags_session', { path: '/api' });
-    }
-    return { ok: true };
+    if (environment === 'management')
+      res.cookie('eliza_session', secret, { ...options, maxAge: 12 * 3600_000 });
+    else res.clearCookie('eliza_session', { path: '/api' });
+    const deviceSecret = isNew
+      ? newDeviceToken
+      : device.token_hash === hash(cookie(req, 'eliza_register'))
+        ? cookie(req, 'eliza_register')
+        : cookie(req, 'eliza_device');
+    res.cookie('eliza_device', deviceSecret, { ...options, maxAge: 365 * 86400_000 });
+    res.clearCookie('eliza_register', { path: '/api' });
+    if (isNew || environment === 'management')
+      for (const name of ['eliza_pos_session', 'eliza_price_tags_session'])
+        res.clearCookie(name, { path: '/api' });
+    return {
+      ok: true,
+      environment,
+      path:
+        environment === 'management'
+          ? '/'
+          : environment === 'pos'
+            ? '/pos'
+            : environment === 'price_tags'
+              ? '/price-tags'
+              : '/price-check',
+    };
   }
 }
 @Controller('auth')
@@ -240,15 +279,36 @@ export class AuthController {
     private auth: AuthService,
   ) {}
   @Get('device-environment') async environment(@Req() req: Request) {
-    const registerToken = cookie(req, 'eliza_register');
-    const managementToken = cookie(req, 'eliza_device');
-    const hashes = [registerToken, managementToken].filter(Boolean).map(hash);
-    if (!hashes.length) return { type: 'management' };
-    const result = await this.database.pool.query(
-      'SELECT type FROM devices WHERE removed_at IS NULL AND token_hash=ANY($1::text[]) ORDER BY CASE WHEN token_hash=$2 THEN 0 ELSE 1 END LIMIT 1',
-      [hashes, hash(registerToken)],
-    );
-    return { type: result.rows[0]?.type ?? 'management' };
+    const register = cookie(req, 'eliza_register'),
+      management = cookie(req, 'eliza_device');
+    if (!register && !management)
+      return { type: 'management', registered: false, locationRequired: false };
+    const device = (
+      await this.database.pool.query(
+        `SELECT type,active,location_mode FROM devices WHERE removed_at IS NULL AND (token_hash=$1 OR token_hash=$2)
+      ORDER BY CASE WHEN token_hash=$1 THEN 0 ELSE 1 END LIMIT 1`,
+        [hash(register), hash(management)],
+      )
+    ).rows[0];
+    return {
+      type: device?.type ?? 'management',
+      registered: !!device,
+      blocked: device ? !device.active : false,
+      locationRequired:
+        !!device?.active && device.location_mode !== 'none' && process.env.ELIZA_DESKTOP !== 'true',
+    };
+  }
+  @Get('location-check') async locationCheck(@Req() req: Request) {
+    const device = (
+      await this.database.pool.query(
+        `SELECT * FROM devices WHERE removed_at IS NULL AND active AND (token_hash=$1 OR token_hash=$2)
+      ORDER BY CASE WHEN token_hash=$1 THEN 0 ELSE 1 END LIMIT 1`,
+        [hash(cookie(req, 'eliza_register')), hash(cookie(req, 'eliza_device'))],
+      )
+    ).rows[0];
+    if (!device) throw new UnauthorizedException('Please sign in to continue.');
+    await checkDeviceLocation(this.database.pool, req, device);
+    return { ok: true };
   }
   @Get('status') async status() {
     return {
@@ -268,6 +328,7 @@ export class AuthController {
       throw new ForbiddenException(
         'A valid setup token is required. Contact the deployment administrator.',
       );
+    if (process.env.ELIZA_DESKTOP !== 'true') readPosition(req);
     const user = await this.auth.setup(body);
     return this.auth.issue(user, req, res);
   }
@@ -277,6 +338,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.auth.limit(req.ip ?? 'local');
+    if (!registrationEnabled())
+      throw new ForbiddenException('Store registration is currently disabled.');
+    if (process.env.ELIZA_DESKTOP !== 'true') readPosition(req);
     const user = await this.auth.register(body);
     return this.auth.issue(user, req, res);
   }
@@ -286,7 +350,15 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.auth.limit(req.ip ?? 'local');
-    return this.auth.issue(await this.auth.login(body), req, res);
+    const input = parse(
+      z.object({
+        environment: z
+          .enum(['management', 'pos', 'price_tags', 'price_check'])
+          .default('management'),
+      }),
+      body,
+    );
+    return this.auth.issue(await this.auth.login(body), req, res, input.environment);
   }
   @Post('reclaim-device') @HttpCode(200) async reclaimDevice(
     @Body() body: unknown,

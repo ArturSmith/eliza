@@ -1,3 +1,4 @@
+import { cashPurchaseShift, payPurchaseFromDrawer } from './purchase-cash.js';
 import {
   BadRequestException,
   Body,
@@ -39,7 +40,7 @@ const saveSchema = quickReceiptShortcutSchema
     version: z.number().int().positive().optional(),
   })
   .strict();
-const shortcutColumns = `q.id,q.name,q.supplier_id AS "supplierId",q.product_id AS "productId",q.tax_rate AS "taxRate",q.active,q.version,s.name AS "supplierName",p.name AS "productName",p.volume,p.sku,p.unit,p.image,(q.active AND s.active AND p.active AND p.base_product_id IS NULL) AS available`;
+const shortcutColumns = `q.id,q.name,q.supplier_id AS "supplierId",q.product_id AS "productId",q.tax_rate AS "taxRate",q.active,q.allow_cash_payment AS "allowCashPayment",q.version,s.name AS "supplierName",p.name AS "productName",p.volume,p.sku,p.unit,p.image,(q.active AND s.active AND p.active AND p.base_product_id IS NULL) AS available`;
 const joins = `FROM quick_receipt_shortcuts q JOIN suppliers s ON s.id=q.supplier_id AND s.store_id=q.store_id JOIN products p ON p.id=q.product_id AND p.store_id=q.store_id`;
 @Injectable()
 export class QuickReceipts {
@@ -146,6 +147,7 @@ export class QuickReceipts {
       const a = await this.actor(c, req, false);
       if (!this.configure(a)) throw new ForbiddenException('You cannot configure quick receiving.');
       return this.command(c, a, 'quick-receipt-shortcut', b, async () => {
+        let previousCashAllowed = false;
         if (b.id) {
           const old = (
             await c.query(
@@ -154,9 +156,12 @@ export class QuickReceipts {
             )
           ).rows[0];
           if (!old) throw new NotFoundException('Shortcut not found.');
+          previousCashAllowed = old.allow_cash_payment;
           if (old.version !== b.version)
             throw new ConflictException('Shortcut changed. Refresh before continuing.');
         }
+        if ((b.allowCashPayment || previousCashAllowed) && !a.permissions.includes('cash.manage'))
+          throw new ForbiddenException('Only a cash manager can authorize delivery payments.');
         const supplier = (
           await c.query('SELECT id,active FROM suppliers WHERE id=$1 AND store_id=$2 FOR SHARE', [
             b.supplierId,
@@ -179,7 +184,7 @@ export class QuickReceipts {
           throw new BadRequestException('Choose an active product and supplier from this store.');
         const q = b.id
           ? await c.query(
-              'UPDATE quick_receipt_shortcuts SET name=$3,supplier_id=$4,product_id=$5,tax_rate=$6,active=$7,updated_by=$8,version=version+1,updated_at=now() WHERE id=$1 AND store_id=$2 RETURNING id',
+              'UPDATE quick_receipt_shortcuts SET name=$3,supplier_id=$4,product_id=$5,tax_rate=$6,active=$7,updated_by=$8,allow_cash_payment=$9,version=version+1,updated_at=now() WHERE id=$1 AND store_id=$2 RETURNING id',
               [
                 b.id,
                 a.storeId,
@@ -189,11 +194,21 @@ export class QuickReceipts {
                 b.taxRate,
                 b.active,
                 a.employeeId,
+                b.allowCashPayment,
               ],
             )
           : await c.query(
-              'INSERT INTO quick_receipt_shortcuts(store_id,name,supplier_id,product_id,tax_rate,active,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$7) RETURNING id',
-              [a.storeId, b.name, b.supplierId, b.productId, b.taxRate, b.active, a.employeeId],
+              'INSERT INTO quick_receipt_shortcuts(store_id,name,supplier_id,product_id,tax_rate,active,created_by,updated_by,allow_cash_payment) VALUES($1,$2,$3,$4,$5,$6,$7,$7,$8) RETURNING id',
+              [
+                a.storeId,
+                b.name,
+                b.supplierId,
+                b.productId,
+                b.taxRate,
+                b.active,
+                a.employeeId,
+                b.allowCashPayment,
+              ],
             );
         await audit(
           c,
@@ -206,6 +221,7 @@ export class QuickReceipts {
             productId: b.productId,
             taxRate: b.taxRate,
             active: b.active,
+            allowCashPayment: b.allowCashPayment,
           },
         );
         return q.rows[0];
@@ -218,6 +234,11 @@ export class QuickReceipts {
       const a = await this.actor(c, req, pos);
       this.receive(a);
       return this.command(c, a, 'quick-receive', { ...b, shortcutId: id }, async () => {
+        if (b.cashShiftId) {
+          if (!pos)
+            throw new ForbiddenException('Delivery cash payments must be made from checkout.');
+          await cashPurchaseShift(c, a, b.cashShiftId);
+        }
         const q = (
           await c.query(
             'SELECT * FROM quick_receipt_shortcuts WHERE id=$1 AND store_id=$2 FOR SHARE',
@@ -225,6 +246,8 @@ export class QuickReceipts {
           )
         ).rows[0];
         if (!q) throw new NotFoundException('Shortcut not found.');
+        if (b.cashShiftId && !q.allow_cash_payment)
+          throw new ForbiddenException('This product is not approved for cash payment.');
         if (!q.active || q.version !== b.version)
           throw new ConflictException('Shortcut changed. Refresh before continuing.');
         const supplier = (
@@ -304,7 +327,25 @@ export class QuickReceipts {
           taxRate: q.tax_rate,
           total: totals.total,
         });
-        return { ...result, quantity: b.quantity, total: totals.total };
+        if (b.cashShiftId) {
+          const current = (
+            await c.query('SELECT version FROM purchases WHERE id=$1 AND store_id=$2', [
+              purchase.id,
+              a.storeId,
+            ])
+          ).rows[0];
+          await payPurchaseFromDrawer(c, a, purchase.id, {
+            requestId: b.requestId,
+            version: current.version,
+            shiftId: b.cashShiftId,
+          });
+        }
+        return {
+          ...result,
+          quantity: b.quantity,
+          total: totals.total,
+          paymentStatus: b.cashShiftId ? 'paid' : 'unpaid',
+        };
       });
     });
   }

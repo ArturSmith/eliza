@@ -1133,3 +1133,7 @@ body:has(.pos-shell) #root > .language-bar {
     padding: 8px 16px max(12px, env(safe-area-inset-bottom));
   }
 }
+
+.pos-footer > div:last-child {
+  flex-wrap: wrap;
+}

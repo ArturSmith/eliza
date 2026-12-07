@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   pgTable,
+  doublePrecision,
   date,
   integer,
   uuid,
@@ -65,6 +66,11 @@ export const devices = pgTable('devices', {
   tokenHash: text('token_hash').notNull().unique(),
   active: boolean('active').notNull().default(true),
   removedAt: timestamp('removed_at', { withTimezone: true }),
+  locationMode: text('location_mode').notNull().default('none'),
+  originLatitude: doublePrecision('origin_latitude'),
+  originLongitude: doublePrecision('origin_longitude'),
+  locationRadius: integer('location_radius').notNull().default(250),
+  locationVersion: integer('location_version').notNull().default(1),
   createdAt: created(),
 });
 export const deviceRecords = pgTable('device_records', {

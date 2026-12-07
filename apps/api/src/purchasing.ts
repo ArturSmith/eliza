@@ -901,7 +901,14 @@ export class PurchasingController {
           [r.id, store],
         )
       ).rows;
-    return { ...p, lines, receipts };
+    const cashPayment =
+      (
+        await c.query(
+          `SELECT m.id,(-m.amount)::numeric(14,2)::text AS amount,m.shift_id AS "shiftId",m.created_at AS "paidAt",e.name AS "employeeName",d.name AS "deviceName" FROM cash_movements m JOIN employees e ON e.id=m.employee_id AND e.store_id=m.store_id JOIN device_records d ON d.id=m.device_id AND d.store_id=m.store_id WHERE m.purchase_id=$1 AND m.store_id=$2`,
+          [id, store],
+        )
+      ).rows[0] ?? null;
+    return { ...p, lines, receipts, cashPayment };
   }
   @Post('purchases/:id/payment') @Require('purchases.write') async payment(
     @Param('id', ParseUUIDPipe) id: string,
@@ -915,6 +922,18 @@ export class PurchasingController {
         throw new BadRequestException('Complete delivery costs before marking this order paid.');
       if (previous.status === 'cancelled')
         throw new ConflictException('Cancelled orders cannot change payment status.');
+      if (
+        b.status !== 'paid' &&
+        (
+          await c.query('SELECT id FROM cash_movements WHERE purchase_id=$1 AND store_id=$2', [
+            id,
+            req.context.store.id,
+          ])
+        ).rowCount
+      )
+        throw new ConflictException(
+          'This purchase was paid from a register. Its cash payment cannot be removed by changing payment status.',
+        );
       await c.query(
         "UPDATE purchases SET payment_status=$1,payment_due_date=$2,paid_at=CASE WHEN $1='paid' THEN COALESCE(paid_at,now()) ELSE NULL END,version=version+1 WHERE id=$3",
         [b.status, b.dueDate || null, id],

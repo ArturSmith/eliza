@@ -89,6 +89,7 @@ beforeAll(async () => {
   });
   expect(employee.status).toBe(201);
   cashierId = employee.body.id;
+  reader.cookies = new Map(owner.cookies);
   await reader.request('/auth/login', {
     email: 'shift-viewer@test.example',
     password: 'viewer-password-12345',

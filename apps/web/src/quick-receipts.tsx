@@ -64,6 +64,7 @@ function ShortcutCards({
               </small>
             </div>
           </div>
+          {q.allowCashPayment && <small className="muted">{t('Cash payment allowed')}</small>}
           {!q.available && (
             <p className="muted">
               {t(q.active ? 'Product or supplier is inactive.' : 'Shortcut archived.')}
@@ -163,6 +164,7 @@ function QuickReceiptForm({
   actorKey,
   onBack,
   canViewPurchase = false,
+  cashShiftId,
 }: {
   shortcut: QuickReceiptShortcut;
   pos?: boolean;
@@ -170,6 +172,7 @@ function QuickReceiptForm({
   actorKey: string;
   onBack?: () => void;
   canViewPurchase?: boolean;
+  cashShiftId?: string;
 }) {
   useLanguage();
   const storageKey = `eliza:quick-receipt:${actorKey}:${q.id}`;
@@ -187,6 +190,7 @@ function QuickReceiptForm({
     }
   });
   const [pending, setPending] = useState<PendingReceipt | null>(initial.body);
+  const [payCash, setPayCash] = useState(!!initial.body?.cashShiftId);
   const [quantity, setQuantity] = useState(initial.body?.quantity ?? '');
   const [cost, setCost] = useState(initial.body?.unitCost ?? '');
   const [error, setError] = useState<unknown>(initial.error);
@@ -253,6 +257,7 @@ function QuickReceiptForm({
       version: q.version,
       quantity: quantity.replace(',', '.'),
       unitCost: cost.replace(',', '.'),
+      ...(pos && payCash && cashShiftId ? { cashShiftId } : {}),
       expiryDate: String(form.get('expiryDate') ?? ''),
       deliveryReference: String(form.get('deliveryReference') ?? ''),
       notes: String(form.get('notes') ?? ''),
@@ -281,13 +286,20 @@ function QuickReceiptForm({
         <p>
           {result.receiptNumber} · <Money value={result.total} currency={currency} />
         </p>
-        <p className="muted">{t('Stock and batch cost recorded. Payment status: unpaid.')}</p>
+        <p className="muted">
+          {t(
+            result.paymentStatus === 'paid'
+              ? 'Stock and batch cost recorded. Paid from this register.'
+              : 'Stock and batch cost recorded. Payment status: unpaid.',
+          )}
+        </p>
         <div className="quick-shortcut-actions">
           <Button
             onClick={() => {
               setResult(null);
               setQuantity('');
               setCost('');
+              setPayCash(false);
               setError(null);
               mutation.reset();
             }}
@@ -351,6 +363,16 @@ function QuickReceiptForm({
                 />
               </Field>
             </div>
+            {pos && q.allowCashPayment && cashShiftId && (
+              <label className="quick-checkbox">
+                <input
+                  type="checkbox"
+                  checked={payCash}
+                  onChange={(e) => setPayCash(e.target.checked)}
+                />
+                {t('Pay this delivery from register cash')}
+              </label>
+            )}
             <details className="quick-extra">
               <summary>{t('Expiry date, document and notes (optional)')}</summary>
               <div className="quick-form-grid">
@@ -398,7 +420,9 @@ function QuickReceiptForm({
           </div>
           <p className="muted">
             {t(
-              'Creates a delivered, unpaid purchase and a separate stock batch. The selling price stays unchanged.',
+              payCash && pos
+                ? 'Confirms delivery and pays its full amount from the open register. The purchase will be marked paid.'
+                : 'Creates a delivered, unpaid purchase and a separate stock batch. The selling price stays unchanged.',
             )}
           </p>
           <ErrorMessage error={error} />
@@ -412,7 +436,15 @@ function QuickReceiptForm({
             disabled={mutation.isPending || !!initial.error || (!pending && !q.available)}
           >
             <PackagePlus size={18} />
-            {t(mutation.isPending ? 'Receiving…' : pending ? 'Retry receipt' : 'Confirm delivery')}
+            {t(
+              mutation.isPending
+                ? 'Receiving…'
+                : pending
+                  ? 'Retry receipt'
+                  : payCash && pos
+                    ? 'Confirm delivery and pay'
+                    : 'Confirm delivery',
+            )}
           </Button>
         </form>
       </section>
@@ -448,9 +480,11 @@ export function PosQuickReceiving({
   employeeId,
   currency,
   onBack,
+  shiftId,
 }: {
   storeId: string;
   employeeId: string;
+  shiftId?: string;
   currency: string;
   onBack: () => void;
 }) {
@@ -466,6 +500,7 @@ export function PosQuickReceiving({
           pos
           currency={currency}
           actorKey={`${storeId}:${employeeId}`}
+          cashShiftId={shiftId}
           onBack={() => setSelected(null)}
         />
       </div>
@@ -526,6 +561,8 @@ function QuickShortcutForm({
   const [productId, setProduct] = useState(q?.productId ?? '');
   const [tax, setTax] = useState(q ? String(Number(q.taxRate)) : '0');
   const [active, setActive] = useState(q?.active ?? true);
+  const [allowCashPayment, setAllowCashPayment] = useState(q?.allowCashPayment ?? false);
+  const canAuthorizeCash = useSession().data!.user.permissions.includes('cash.manage');
   const [error, setError] = useState<unknown>();
   const [saved, setSaved] = useState(false);
   const [requestId, setRequest] = useState(() => crypto.randomUUID());
@@ -552,6 +589,7 @@ function QuickShortcutForm({
       productId,
       taxRate: tax.replace(',', '.'),
       active,
+      allowCashPayment,
     });
     if (!parsed.success) {
       setError(new Error(parsed.error.issues.map((i) => i.message).join('. ')));
@@ -641,6 +679,20 @@ function QuickShortcutForm({
                   onChange={(e) => setTax(e.target.value)}
                 />
               </Field>
+              <label className="quick-checkbox">
+                <input
+                  type="checkbox"
+                  checked={allowCashPayment}
+                  disabled={!canAuthorizeCash}
+                  onChange={(e) => setAllowCashPayment(e.target.checked)}
+                />
+                {t('Allow cash payments from checkout')}
+              </label>
+              <p className="muted">
+                {t(
+                  'Cashiers may pay delivered products from this supplier using an open register. This permission does not allow other cash withdrawals.',
+                )}
+              </p>
               {q && (
                 <label className="quick-checkbox">
                   <input

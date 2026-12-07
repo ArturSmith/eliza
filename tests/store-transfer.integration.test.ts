@@ -128,6 +128,16 @@ describe.sequential('store data portability', () => {
     ).toBe(201);
     const session = (await a.request('/auth/session')).body;
     storeA = session.store.id;
+    expect(
+      (
+        await a.request('/device-locations', {
+          name: 'Main store location',
+          latitude: 59.9139,
+          longitude: 10.7522,
+          radius: 250,
+        })
+      ).status,
+    ).toBe(201);
     employeeA = session.user.id;
     storeB = (await b.request('/auth/session')).body.store.id;
     roleA = (await a.request('/team/roles')).body.find((r: any) => r.name === 'Owner').id;

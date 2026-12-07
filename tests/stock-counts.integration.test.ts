@@ -256,6 +256,7 @@ describe.sequential('physical stock counts', () => {
       password: 'cashier-password-12345',
     });
     const cashier = new Client();
+    cashier.cookies = new Map(manager.cookies);
     await cashier.request('/auth/login', {
       email: 'cashier@count.test',
       password: 'cashier-password-12345',

@@ -253,7 +253,7 @@ it('validates filters, returns empty ranges, and enforces authentication and ten
   const otherRole = (
     await db.pool.query(
       "INSERT INTO roles(store_id,name,permissions) VALUES($1,'Owner',$2) RETURNING id",
-      [otherStore, JSON.stringify(['sales.read'])],
+      [otherStore, JSON.stringify(['sales.read', 'devices.manage'])],
     )
   ).rows[0].id;
   await db.pool.query(

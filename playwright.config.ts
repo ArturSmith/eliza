@@ -6,6 +6,8 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: 'http://localhost:5174',
+    permissions: ['geolocation'],
+    geolocation: { latitude: 59.9139, longitude: 10.7522, accuracy: 5 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

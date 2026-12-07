@@ -293,6 +293,7 @@ describe.sequential('shopping-list planning and conversion', () => {
       password: 'reader-password-12345',
       pin: '123456',
     });
+    other.cookies = new Map(manager.cookies);
     await other.request('/auth/login', {
       email: 'reader@shopping.test',
       password: 'reader-password-12345',

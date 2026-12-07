@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { Database } from '../apps/api/dist/database.js';
 const admin = new Database();
-const name = `eliza_e2e_${process.pid}`;
+const name = `eliza_e2e_${process.pid}_${randomUUID().replaceAll('-', '')}`;
 await admin.pool.query(`CREATE DATABASE ${name}`);
 const url = new URL(
   process.env.DATABASE_URL ?? 'postgresql://eliza:eliza_local@127.0.0.1:54329/eliza',

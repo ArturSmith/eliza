@@ -103,6 +103,9 @@ function validValue(value: unknown, column: Column): boolean {
         /^-?\d{1,20}$/.test(String(value)) &&
         (typeof value !== 'number' || Number.isSafeInteger(value))
       );
+    case 'float8':
+    case 'float4':
+      return typeof value === 'number' && Number.isFinite(value);
     case 'numeric':
       return (
         (typeof value === 'string' || typeof value === 'number') &&

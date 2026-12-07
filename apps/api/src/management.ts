@@ -1,6 +1,7 @@
 import {
   Body,
   BadRequestException,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -79,6 +80,11 @@ export class ManagementController {
         type: devices.type,
         active: devices.active,
         createdAt: devices.createdAt,
+        locationMode: devices.locationMode,
+        originLatitude: devices.originLatitude,
+        originLongitude: devices.originLongitude,
+        locationRadius: devices.locationRadius,
+        locationVersion: devices.locationVersion,
       })
       .from(devices)
       .where(and(eq(devices.storeId, req.context.store.id), sql`${devices.removedAt} IS NULL`));
@@ -144,11 +150,26 @@ export class ManagementController {
         name: z.string().trim().min(1).max(120),
         active: z.boolean(),
         type: z.enum(['management', 'pos', 'price_tags', 'price_check']).optional(),
+        locationMode: z.enum(['none', 'origin', 'places']).optional(),
+        locationRadius: z.number().int().min(50).max(5000).optional(),
+        locationVersion: z.number().int().positive().optional(),
+        origin: z
+          .object({
+            latitude: z.number().finite().min(-90).max(90),
+            longitude: z.number().finite().min(-180).max(180),
+          })
+          .strict()
+          .optional(),
       }),
       input,
     );
     const { store, user, device } = req.context;
+    const policy =
+      body.locationMode !== undefined ||
+      body.locationRadius !== undefined ||
+      body.origin !== undefined;
     const result = await this.database.db.transaction(async (tx) => {
+      if (policy) await tx.execute(sql`SELECT id FROM stores WHERE id=${store.id} FOR UPDATE`);
       const [old] = await tx
         .select()
         .from(devices)
@@ -157,6 +178,19 @@ export class ManagementController {
         )
         .for('update');
       if (!old) throw new NotFoundException('Device not found.');
+      if (policy && body.locationVersion !== old.locationVersion)
+        throw new ConflictException('Location settings changed. Reload and try again.');
+      const locationMode = body.locationMode ?? old.locationMode;
+      const originLatitude = body.origin?.latitude ?? old.originLatitude,
+        originLongitude = body.origin?.longitude ?? old.originLongitude;
+      if (locationMode === 'origin' && originLatitude === null)
+        throw new BadRequestException('Capture a location before enabling the first-place rule.');
+      if (
+        locationMode === 'places' &&
+        !(await tx.execute(sql`SELECT id FROM device_locations WHERE store_id=${store.id} LIMIT 1`))
+          .rowCount
+      )
+        throw new BadRequestException('Add an allowed place before enabling this rule.');
       const type = body.type ?? old.type;
       if (old.type === 'pos' && type !== 'pos') {
         const open = await tx.execute(
@@ -169,7 +203,16 @@ export class ManagementController {
       }
       await tx
         .update(devices)
-        .set({ ...body, type })
+        .set({
+          name: body.name,
+          active: body.active,
+          type,
+          locationMode,
+          originLatitude,
+          originLongitude,
+          locationRadius: body.locationRadius ?? old.locationRadius,
+          locationVersion: policy ? old.locationVersion + 1 : old.locationVersion,
+        })
         .where(eq(devices.id, id));
       if (old.type !== type || !body.active) {
         await tx.execute(sql`DELETE FROM sessions WHERE device_id=${id}`);
@@ -183,7 +226,12 @@ export class ManagementController {
         action: 'Device updated',
         entityId: id,
         details: {
-          before: { name: old.name, active: old.active, type: old.type },
+          before: {
+            name: old.name,
+            active: old.active,
+            type: old.type,
+            locationMode: old.locationMode,
+          },
           after: { ...body, type },
         },
       });

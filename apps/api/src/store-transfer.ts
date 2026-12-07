@@ -205,7 +205,13 @@ class StoreTransferController {
                   'IMP-' + String(row.id).replaceAll('-', '').slice(0, 12).toUpperCase();
               usedCodes.add(row.employee_code);
             }
-            if (name === 'devices') row.active = false;
+            if (name === 'devices') {
+              row.active = false;
+              row.location_mode = 'none';
+              row.origin_latitude = null;
+              row.origin_longitude = null;
+              row.location_version = 1;
+            }
             if (name === 'markdown_units') {
               if (row.sale_item_id)
                 markdownLinks.push({ id: String(row.id), saleId: String(row.sale_item_id) });

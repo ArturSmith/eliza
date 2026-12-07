@@ -1,3 +1,4 @@
+import { recentDevicePosition } from './device-position';
 import {
   createContext,
   useCallback,
@@ -259,7 +260,13 @@ export function PhoneScannerProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         credentials: 'same-origin',
         keepalive: true,
-        headers: { 'Content-Type': 'application/json', 'X-Eliza-Request': '1' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Eliza-Request': '1',
+          ...(recentDevicePosition()
+            ? { 'X-Eliza-Location': JSON.stringify(recentDevicePosition()) }
+            : {}),
+        },
         body: JSON.stringify({ targetId: null, ready: false, label: '' }),
       }).catch(() => {});
     };

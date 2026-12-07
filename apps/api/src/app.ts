@@ -1,3 +1,6 @@
+import { PurchaseCashModule } from './purchase-cash.js';
+import { DeviceLocationsModule } from './device-locations.js';
+import { deviceLocationMiddleware, DeviceLocationError } from './device-location.js';
 import { cookie, hash } from './security.js';
 import { LoyaltyModule, customerServiceAuthorized } from './loyalty.js';
 import { ReplenishmentModule } from './replenishment.js';
@@ -60,6 +63,7 @@ class Errors implements ExceptionFilter {
     if (error instanceof HttpException) {
       res.status(error.getStatus()).json({
         message: error.message,
+        ...(error instanceof DeviceLocationError ? { code: error.code } : {}),
         ...(error instanceof PurchaseDocumentError ? { details: error.details } : {}),
       });
       return;
@@ -137,6 +141,7 @@ class HealthController {
     ReplenishmentModule,
     StockCountsModule,
     ManagementModule,
+    DeviceLocationsModule,
     TeamModule,
     RegisterModule,
     CheckoutModule,
@@ -146,6 +151,7 @@ class HealthController {
     PurchasingModule,
     PhoneScannerModule,
     QuickReceiptsModule,
+    PurchaseCashModule,
     ScannedDocumentsModule,
     AiAgentModule,
     SalesSummaryModule,
@@ -170,6 +176,7 @@ export async function createApp() {
     // without widening the limit for every other endpoint.
     bodyParser: false,
   });
+  app.use(deviceLocationMiddleware(app.get(Database).pool));
   const appOrigin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
   // Authenticate large-file routes before buffering their body. Nest guards
   // still recheck the same identity/permissions in the actual endpoint.
@@ -248,7 +255,17 @@ export async function createApp() {
       /^\d+$/.test(proxy) ? Number(proxy) : proxy.split(',').map((v) => v.trim()),
     );
   app.setGlobalPrefix('api');
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // Scans/PDFs are fetched with location headers before creating local URLs.
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          frameSrc: ["'self'", 'blob:'],
+        },
+      },
+    }),
+  );
   app.use((req: Request, res: Response, next: NextFunction) => {
     const started = Date.now();
     const requestId = randomUUID();

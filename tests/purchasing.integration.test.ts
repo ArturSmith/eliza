@@ -479,6 +479,7 @@ describe.sequential('purchasing and receiving', () => {
       password: 'cashier-password-12345',
     });
     const cashier = new Client();
+    cashier.cookies = new Map(manager.cookies);
     await cashier.request('/auth/login', {
       email: 'cashier@purchases.test',
       password: 'cashier-password-12345',

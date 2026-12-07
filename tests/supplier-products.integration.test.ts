@@ -526,6 +526,7 @@ describe.sequential('supplier product catalogue', () => {
       ).status,
     ).toBe(201);
     const editor = new Client();
+    editor.cookies = new Map(owner.cookies);
     expect((await editor.request('/auth/login', account)).status).toBe(200);
     const draft = {
       name: 'Blocked product',

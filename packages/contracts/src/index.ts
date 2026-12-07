@@ -251,6 +251,11 @@ export type Device = {
   type: 'management' | 'pos' | 'price_tags' | 'price_check';
   active: boolean;
   createdAt: string;
+  locationMode: 'none' | 'origin' | 'places';
+  originLatitude: number | null;
+  originLongitude: number | null;
+  locationRadius: number;
+  locationVersion: number;
 };
 export type Employee = {
   id: string;
@@ -1237,11 +1242,13 @@ export const quickReceiptShortcutSchema = z
     productId: z.uuid(),
     taxRate: purchaseTax.default('0'),
     active: z.boolean().default(true),
+    allowCashPayment: z.boolean().default(false),
   })
   .strict();
 export const quickReceiptInputSchema = z
   .object({
     requestId: z.uuid(),
+    cashShiftId: z.uuid().optional(),
     version: z.number().int().positive(),
     quantity: positiveQuantity,
     unitCost: money,
@@ -1261,6 +1268,7 @@ export type QuickReceiptShortcut = z.infer<typeof quickReceiptShortcutSchema> & 
   available: boolean;
 };
 export type QuickReceiptResult = {
+  paymentStatus?: 'unpaid' | 'paid';
   purchaseId: string;
   receiptId: string;
   receiptNumber: string;

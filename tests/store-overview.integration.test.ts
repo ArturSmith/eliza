@@ -212,6 +212,7 @@ describe.sequential('compact store overview', () => {
       password: 'cashier-password-12345',
     });
     const cashier = new Client();
+    cashier.cookies = new Map(owner.cookies);
     await cashier.request('/auth/login', {
       email: 'overview-cashier@pos.test',
       password: 'cashier-password-12345',

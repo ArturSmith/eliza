@@ -311,7 +311,7 @@ describe.sequential('foundation against real PostgreSQL', () => {
     const login = await request(
       '/auth/login',
       { email: 'cashier@example.test', password: 'cashier-test-password' },
-      '',
+      ownerCookie,
     );
     expect(login.status).toBe(200);
     const catalog = await request('/products', undefined, login.cookie);

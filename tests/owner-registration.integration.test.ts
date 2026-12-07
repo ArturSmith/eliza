@@ -125,7 +125,7 @@ describe.sequential('opt-in independent owner registration', () => {
       expect(
         (await db.pool.query('SELECT count(*)::int AS n FROM roles WHERE store_id=$1', [id]))
           .rows[0].n,
-      ).toBe(4);
+      ).toBe(5);
       expect(
         (
           await db.pool.query('SELECT count(*)::int AS n FROM employee_roles WHERE store_id=$1', [

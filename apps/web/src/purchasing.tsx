@@ -28,6 +28,14 @@ import { CameraBarcodeScanner } from './camera-barcode-scanner';
 import { formatMoney } from './receipts';
 import { formatWhatsAppOrder, whatsappOrderUrl } from './purchase-whatsapp';
 export type Order = {
+  cashPayment?: {
+    id: string;
+    amount: string;
+    shiftId: string;
+    paidAt: string;
+    employeeName: string;
+    deviceName: string;
+  } | null;
   close_reason: string;
   closed_at: string | null;
   closed_by_name: string | null;
@@ -1593,7 +1601,11 @@ function PurchasePayment({
       >
         <fieldset disabled={mutation.isPending || !!pending}>
           <Field label={t('Payment status')}>
-            <select value={status} onChange={(e) => setStatus(e.target.value as 'paid' | 'unpaid')}>
+            <select
+              disabled={!!order.cashPayment}
+              value={status}
+              onChange={(e) => setStatus(e.target.value as 'paid' | 'unpaid')}
+            >
               <option value="unpaid">{t('Unpaid')}</option>
               <option value="paid">{t('Paid')}</option>
             </select>
@@ -1641,6 +1653,22 @@ function PurchasePayment({
           </Link>
         )}
       </div>
+      {order.cashPayment && (
+        <div className="notice">
+          <strong>
+            {t('Paid from register')}:{' '}
+            {formatMoney(order.cashPayment.amount, session!.store.currency)}
+          </strong>
+          <p>
+            {order.cashPayment.deviceName} · {order.cashPayment.employeeName}
+          </p>
+          <p>
+            {t(
+              'This payout is included in the shift cash balance. It is not an operating expense.',
+            )}
+          </p>
+        </div>
+      )}
       <dl className="order-payment-facts">
         <div>
           <dt>{t('Payment due date')}</dt>

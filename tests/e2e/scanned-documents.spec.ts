@@ -84,7 +84,10 @@ test('scans, edits, saves, and reopens a digital invoice inside Eliza AI', async
   });
   await page.route('**/api/documents/**', (route) => {
     if (route.request().method() === 'DELETE') { record = null; return route.fulfill({ json: { deleted: true } }); }
-    if (route.request().url().endsWith('/file')) return route.fulfill({ contentType: 'image/png', body: pixel });
+    if (route.request().url().endsWith('/file')) {
+      expect(JSON.parse(route.request().headers()['x-eliza-location']).latitude).toBe(59.9139);
+      return route.fulfill({ contentType: 'image/png', body: pixel });
+    }
     if (route.request().url().endsWith('/save')) {
       record = { ...record, edited: route.request().postDataJSON().data, status: 'saved', version: record.version + 1 };
       return route.fulfill({ json: record });
@@ -104,6 +107,9 @@ test('scans, edits, saves, and reopens a digital invoice inside Eliza AI', async
   const paper = page.locator('.ai-digital-document .document-paper');
   await expect(paper.getByRole('heading', { name: 'Реализация товаров № U2-12670' })).toBeVisible();
   await expect(paper.locator('tbody tr')).toHaveCount(9);
+  const original = page.locator('.document-original img');
+  await expect(original).toHaveAttribute('src', /^blob:/);
+  await expect.poll(() => original.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   await expect(paper.getByRole('columnheader', { name: 'Product name' })).toHaveCount(0);
   await expect(page.getByText('Draft digital document')).toBeVisible();
   await expect(page.locator('.ai-pending')).toBeVisible();

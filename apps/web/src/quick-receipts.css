@@ -223,3 +223,22 @@
 .quick-receipt-page > .text-link {
   justify-self: start;
 }
+.cash-purchase-lines {
+  display: grid;
+  gap: 12px;
+}
+.cash-purchase-lines > div {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.cash-purchase-lines small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.quick-shortcut h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}

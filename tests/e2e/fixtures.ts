@@ -3,6 +3,18 @@ export * from '@playwright/test';
 // Existing workflow tests acknowledge first-visit help through the real UI.
 // Walkthrough-specific tests import Playwright directly to exercise the tour.
 export const test = base.extend({
+  context: async ({ context }, use) => {
+    // APIRequestContext bypasses navigator.geolocation, so simulate its header.
+    await context.setExtraHTTPHeaders({
+      'X-Eliza-Location': JSON.stringify({
+        latitude: 59.9139,
+        longitude: 10.7522,
+        accuracy: 5,
+        timestamp: Date.now(),
+      }),
+    });
+    await use(context);
+  },
   page: async ({ page }, use) => {
     await page.addLocatorHandler(page.locator('[data-onboarding-dialog][open]'), async (dialog) => {
       await dialog.locator('.page-tour-skip').click();

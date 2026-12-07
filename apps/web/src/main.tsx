@@ -1,3 +1,4 @@
+import { DeviceEntry, DeviceLocationBoundary, type DeviceEnvironment } from './device-entry';
 import { PhoneScannerProvider } from './phone-scanner';
 import { PhoneScannerPage } from './phone-scanner-mobile';
 import { QuickReceiptPage, QuickShortcutEditor } from './quick-receipts';
@@ -97,37 +98,51 @@ function Root() {
     location.pathname === '/phone-scanner';
   const environment = useQuery({
     queryKey: ['device-environment'],
-    queryFn: () => api<{ type: string }>('/auth/device-environment'),
-    enabled:
-      !publicAuth &&
-      !location.pathname.startsWith('/pos/') &&
-      location.pathname !== '/pos' &&
-      location.pathname !== '/price-tags' &&
-      location.pathname !== '/price-check' &&
-      location.pathname !== '/management-access',
+    queryFn: () => api<DeviceEnvironment>('/auth/device-environment'),
+    enabled: location.pathname !== '/phone-scanner',
+    refetchInterval: 30000,
   });
+  const setup = useQuery({
+    queryKey: ['setup'],
+    queryFn: () => api<{ needsSetup: boolean; registrationEnabled: boolean }>('/auth/status'),
+    enabled:
+      !!environment.data &&
+      !environment.data.registered &&
+      location.pathname !== '/register' &&
+      location.pathname !== '/phone-scanner',
+  });
+
   React.useEffect(() => {
-    if (publicAuth || location.pathname === '/management-access') return;
+    if (
+      location.pathname === '/register' ||
+      location.pathname === '/phone-scanner' ||
+      location.pathname === '/management-access'
+    )
+      return;
     if (location.pathname.startsWith('/pos/')) return;
-    if (environment.data?.type === 'pos') window.location.replace('/pos');
-    if (environment.data?.type === 'price_tags') window.location.replace('/price-tags');
-    if (environment.data?.type === 'price_check') window.location.replace('/price-check');
+    if (environment.data?.type === 'pos' && location.pathname !== '/pos')
+      window.location.replace('/pos');
+    if (environment.data?.type === 'price_tags' && location.pathname !== '/price-tags')
+      window.location.replace('/price-tags');
+    if (environment.data?.type === 'price_check' && location.pathname !== '/price-check')
+      window.location.replace('/price-check');
   }, [environment.data?.type, location.pathname, publicAuth]);
-  if (
-    !publicAuth &&
-    !location.pathname.startsWith('/pos/') &&
-    location.pathname !== '/pos' &&
-    location.pathname !== '/price-tags' &&
-    location.pathname !== '/price-check' &&
-    location.pathname !== '/management-access' &&
-    (environment.isPending ||
-      environment.data?.type === 'pos' ||
-      environment.data?.type === 'price_tags' ||
-      environment.data?.type === 'price_check')
-  )
-    return <div className="loading">{t('Loading…')}</div>;
+  const exempt = location.pathname === '/register' || location.pathname === '/phone-scanner';
+  if (!exempt && environment.isPending) return <div className="loading">{t('Loading…')}</div>;
+  if (!exempt && environment.error)
+    return (
+      <div className="connection-error">
+        <p>{t('Cannot reach the server. Check your connection and try again.')}</p>
+        <button onClick={() => void environment.refetch()}>{t('Try again')}</button>
+      </div>
+    );
+  if (!exempt && environment.data && !environment.data.registered) {
+    if (setup.isPending) return <div className="loading">{t('Loading…')}</div>;
+    if (setup.data && !setup.data.needsSetup)
+      return <DeviceEntry canRegister={setup.data.registrationEnabled} />;
+  }
   return (
-    <>
+    <DeviceLocationBoundary required={!exempt && !!environment.data?.locationRequired}>
       {publicAuth ||
       location.pathname === '/pos' ||
       location.pathname.startsWith('/pos/') ||
@@ -140,7 +155,7 @@ function Root() {
           <Shell />
         </PhoneScannerProvider>
       )}
-    </>
+    </DeviceLocationBoundary>
   );
 }
 const root = createRootRoute({

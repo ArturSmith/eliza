@@ -2,7 +2,7 @@ import { formatQuantity } from './quantity-format';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUp, ChevronDown, ChevronUp, Clock3, FileText, Paperclip, PanelLeftClose, PanelLeftOpen, Plus, Sparkles, Trash2, X } from 'lucide-react';
-import { api, queryClient, useProducts, useSession } from './api';
+import { api, apiResponse, queryClient, useProducts, useSession } from './api';
 import { ErrorMessage } from './forms';
 import { Dialog } from './components/ui/dialog';
 import { t, useLanguage } from './i18n';
@@ -102,11 +102,8 @@ async function sendStream(
   documentId: string,
   onDelta: (text: string) => void,
 ): Promise<Detail> {
-  const response = await fetch('/api/ai/conversations/' + id + '/messages/stream', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-Eliza-Request': '1' },
-    body: JSON.stringify({ message, ...(documentId ? { documentId } : {}) }),
+  const response = await apiResponse('/ai/conversations/' + id + '/messages/stream', {
+    message, ...(documentId ? { documentId } : {}),
   });
   if (!response.ok || !response.body) {
     const body = await response.json().catch(() => null);

@@ -1,3 +1,4 @@
+import { DeviceLocations, DeviceLocationFields } from './device-locations';
 import { PhoneScannerDeviceCard } from './phone-scanner';
 import { productDisplayName } from '@eliza/contracts';
 import { ProductCatalogCard } from './product-catalog-card';
@@ -996,7 +997,17 @@ export function DevicesPage() {
     mutationFn: (body: Device) =>
       api(
         `/devices/${body.id}`,
-        { name: body.name, active: body.active, type: body.type },
+        {
+          name: body.name,
+          active: body.active,
+          type: body.type,
+          locationMode: body.locationMode,
+          locationRadius: body.locationRadius,
+          locationVersion: body.locationVersion,
+          ...(body.originLatitude !== null
+            ? { origin: { latitude: body.originLatitude, longitude: body.originLongitude } }
+            : {}),
+        },
         'PATCH',
       ),
     onSuccess: () => {
@@ -1024,8 +1035,11 @@ export function DevicesPage() {
       <PageHeading
         eyebrow={t('TRUSTED ACCESS')}
         title={t('Devices')}
-        description={t('Management browsers are registered when an owner signs in.')}
+        description={t(
+          'Choose a workspace on a new browser and connect it with a manager account. Manage access and allowed locations here.',
+        )}
       />
+      <DeviceLocations />
       <ErrorMessage error={query.error} />
       <div className="device-grid">
         <PhoneScannerDeviceCard />
@@ -1052,6 +1066,13 @@ export function DevicesPage() {
                     ? t('Price checker')
                     : t('Checkout')}
               {d.id === session.device.id ? t(' · This device') : ''}
+            </p>
+            <p className="muted">
+              {d.locationMode === 'none'
+                ? t('No location restriction')
+                : d.locationMode === 'places'
+                  ? t('Allowed store locations')
+                  : `${t('First connection location')} · ${d.locationRadius} ${t('metres')}`}
             </p>
             <small>
               {t('Added ')}
@@ -1121,6 +1142,7 @@ export function DevicesPage() {
                 <option value="price_check">{t('Price checker')}</option>
               </select>
             </Field>
+            <DeviceLocationFields device={edit} onChange={setEdit} />
             <ErrorMessage error={mutation.error} />
             <div className="form-actions">
               <Button variant="outline" type="button" onClick={() => setEdit(null)}>

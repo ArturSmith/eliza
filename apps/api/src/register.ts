@@ -1,3 +1,4 @@
+import { readPosition } from './device-location.js';
 import {
   Body,
   Controller,
@@ -201,6 +202,7 @@ export class RegisterService {
   async enroll(input: unknown, req: AuthRequest, res: Response) {
     const body = parse(z.object({ name: z.string().trim().min(1).max(120) }), input);
     const { user, store, device } = req.context;
+    const position = process.env.ELIZA_DESKTOP === 'true' ? null : readPosition(req);
     const secret = token();
     const result = await this.operations.transaction(async (client) => {
       const existing = (
@@ -214,8 +216,15 @@ export class RegisterService {
         );
       const created = (
         await client.query(
-          "INSERT INTO devices(store_id,name,type,token_hash) VALUES($1,$2,'pos',$3) RETURNING id",
-          [store.id, body.name, hash(secret)],
+          "INSERT INTO devices(store_id,name,type,token_hash,location_mode,origin_latitude,origin_longitude) VALUES($1,$2,'pos',$3,$4,$5,$6) RETURNING id",
+          [
+            store.id,
+            body.name,
+            hash(secret),
+            position ? 'origin' : 'none',
+            position?.latitude ?? null,
+            position?.longitude ?? null,
+          ],
         )
       ).rows[0];
       await audit(

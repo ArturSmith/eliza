@@ -84,7 +84,10 @@ try {
     if (Object.values(ledger).some((n) => n !== 0))
       throw new Error('Restored ledger inconsistencies: ' + JSON.stringify(ledger));
     if (mode === 'restore-new') {
-      await restored.query('TRUNCATE sessions,pos_sessions');
+      // DELETE respects cascading cleanup of paired phone scanners.
+      await restored.query(
+        'DELETE FROM sessions; DELETE FROM pos_sessions; DELETE FROM price_tag_sessions',
+      );
       retained = true;
     }
     console.log(

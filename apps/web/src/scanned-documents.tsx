@@ -7,7 +7,7 @@ import {
   validateDocument,
   documentProductDefaults,
 } from '@eliza/contracts';
-import { api, queryClient } from './api';
+import { api, apiResponse, queryClient } from './api';
 import { t, useLanguage } from './i18n';
 import { ErrorMessage } from './forms';
 import { Button } from './components/ui/button';
@@ -35,6 +35,35 @@ function displayAmount(value: string | null, currency: string, language: string)
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     }).format(number) + (currency ? ' ' + currency : '')
+  );
+}
+function OriginalDocumentFile({ record }: { record: DocumentRecord }) {
+  const file = useQuery({
+    queryKey: ['document-file', record.id],
+    queryFn: async () => (await apiResponse('/documents/' + record.id + '/file')).blob(),
+    gcTime: 0,
+  });
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!file.data) return;
+    const next = URL.createObjectURL(file.data);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file.data]);
+  if (file.error)
+    return (
+      <>
+        <ErrorMessage error={file.error} />
+        <Button variant="outline" onClick={() => void file.refetch()}>
+          {t('Try again')}
+        </Button>
+      </>
+    );
+  if (!url) return <p className="muted">{t('Loading…')}</p>;
+  return record.mimeType === 'application/pdf' ? (
+    <iframe title={t('Original PDF')} src={url} />
+  ) : (
+    <img src={url} alt={t('Original scanned document')} />
   );
 }
 export function DocumentViewer({
@@ -261,14 +290,7 @@ export function DocumentViewer({
       <div className="document-result-columns">
         <aside className="document-original">
           <h2>{t('Original scan')}</h2>
-          {record.mimeType === 'application/pdf' ? (
-            <iframe title={t('Original PDF')} src={'/api/documents/' + record.id + '/file'} />
-          ) : (
-            <img
-              src={'/api/documents/' + record.id + '/file'}
-              alt={t('Original scanned document')}
-            />
-          )}
+          <OriginalDocumentFile key={record.id} record={record} />
           <small>{record.filename}</small>
         </aside>
         <article className="document-paper">

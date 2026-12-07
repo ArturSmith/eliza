@@ -307,6 +307,7 @@ describe.sequential('receipt search and refunds', () => {
       password: 'limited-password-123',
     });
     const limited = new Client();
+    limited.cookies = new Map(manager.cookies);
     await limited.request('/auth/login', {
       email: 'limited@profit.test',
       password: 'limited-password-123',

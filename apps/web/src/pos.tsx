@@ -1,3 +1,4 @@
+import { PosPurchasePayments } from './pos-purchase-payments';
 import { PosQuickReceiving } from './quick-receipts';
 import { productDisplayName } from '@eliza/contracts';
 import { formatQuantity, quantityInputValue } from './quantity-format';
@@ -479,6 +480,7 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
   const storageKey = `eliza-cart:${context.store!.id}:${context.device!.id}:${context.operator!.id}:${context.shift?.id ?? 'unopened'}`;
   const [draft, setDraft] = useState(() => loadDraft(storageKey));
   const [quickReceiving, setQuickReceiving] = useState(false);
+  const [purchasePayments, setPurchasePayments] = useState(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const [storageError, setStorageError] = useState<unknown>(null);
@@ -969,6 +971,12 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
   useEffect(() => {
     productScroll.current?.scrollTo({ top: 0 });
   }, [search, page, category, favorites, popular]);
+  if (purchasePayments)
+    return (
+      <div className="pos-shell">
+        <PosPurchasePayments context={context} onBack={() => setPurchasePayments(false)} />
+      </div>
+    );
   if (quickReceiving && context.operator!.permissions.includes('purchases.quick_receive'))
     return (
       <div className="pos-shell">
@@ -976,6 +984,7 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
           storeId={context.store!.id}
           employeeId={context.operator!.id}
           currency={context.store!.currency}
+          shiftId={context.shift?.id}
           onBack={() => setQuickReceiving(false)}
         />
       </div>
@@ -1403,6 +1412,17 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
             >
               <Package size={16} />
               {t('Quick receiving')}
+            </Button>
+          )}
+          {context.shift && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={frozen}
+              onClick={() => setPurchasePayments(true)}
+            >
+              <Banknote size={16} />
+              {t('Pay deliveries')}
             </Button>
           )}
           <ReceiptSearch context={context} />

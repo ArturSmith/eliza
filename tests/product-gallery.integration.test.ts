@@ -93,6 +93,7 @@ it('lets a catalog editor save photos without disclosing or clearing a hidden pu
     images: [front, back],
   });
   expect(created.status).toBe(201);
+  editor.cookies = new Map(owner.cookies);
   expect((await editor.request('/auth/login', account)).status).toBe(200);
   const visible = (await editor.request('/products')).body[0];
   expect(visible.cost).toBeNull();
