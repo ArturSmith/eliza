@@ -14,6 +14,12 @@ Migration `0075_store_location_policy.sql` defaults this setting to off. Once en
 
 The policy is versioned and audited. The last allowed place cannot be removed while it is enabled. Disabling it requires an authorized manager who is currently in an allowed area; it is not an outside-area recovery bypass. Editing places can immediately block this browser too. After disabling, the prior individual device rules apply again. Other shops are unaffected. Importing store data preserves the target shop's access policy instead of copying the source policy and unexpectedly blocking the importing owner; the named places are still included in the data file.
 
+### Choosing a point on the map
+
+The Add/Edit location dialog includes a Leaflet map with OpenStreetMap tiles. Click the map, drag the marker, or use **Use map centre** to populate latitude/longitude automatically. The circle previews the allowed radius in metres. Changing coordinates manually or using the existing current-location button updates the same marker and circle. Save applies the chosen coordinates through the existing validated location API; Cancel leaves the saved rule unchanged. Selecting a point does not change the browser's actual GPS reading or bypass the rule that enabling shop-wide restrictions requires being inside an approved area.
+
+The map is also available when setting an individual device's origin. Map code loads only when a picker is opened. Tiles require internet access; if they fail, manual coordinates and current location remain available. No map API key is needed. Attribution is visible, browser caching is retained, and tile image requests use an origin-only referrer policy. The API CSP permits only the specific tile host for these images, without allowing external map scripts. See the [Leaflet reference](https://leafletjs.com/reference-1.9.4.html) and [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/).
+
 ### Individual device rules
 
 Migration `0073_device_location.sql` preserves existing devices with `location_mode = 'none'`. Managers can enable rules gradually in **Devices → Manage device → Location access**. New browser devices save their first accurate location automatically with a 250 metre radius.

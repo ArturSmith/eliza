@@ -3148,5 +3148,13 @@
   "This shop is no longer available. Contact its owner.": "Магазин больше недоступен. Обратитесь к владельцу.",
   "Add an allowed store location before enabling the shop-wide restriction.": "Добавьте разрешённое место перед включением общего ограничения магазина.",
   "Your current location must be inside an allowed store location before enabling this rule.": "Для включения этого правила ваше текущее местоположение должно находиться в разрешённом радиусе магазина.",
-  "Changes to allowed places apply to every device immediately, including this browser. Keep at least one accessible place.": "Изменения разрешённых мест сразу применяются ко всем устройствам, включая этот браузер. Сохраняйте хотя бы одно доступное место."
+  "Changes to allowed places apply to every device immediately, including this browser. Keep at least one accessible place.": "Изменения разрешённых мест сразу применяются ко всем устройствам, включая этот браузер. Сохраняйте хотя бы одно доступное место.",
+  "Zoom in": "Приблизить",
+  "Zoom out": "Отдалить",
+  "Drag to change location": "Перетащите, чтобы изменить точку",
+  "Selected location": "Выбранная точка",
+  "Choose location on map": "Выбрать место на карте",
+  "Click the map or drag the marker to choose the allowed location. The circle shows the access radius.": "Нажмите на карту или передвиньте маркер, чтобы выбрать разрешённое место. Круг показывает радиус доступа.",
+  "The map could not be loaded. You can still enter coordinates manually or use your current location.": "Не удалось загрузить карту. Можно ввести координаты вручную или использовать текущее местоположение.",
+  "Use map centre": "Выбрать центр карты"
 }

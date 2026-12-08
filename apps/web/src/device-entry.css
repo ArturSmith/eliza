@@ -234,3 +234,6 @@
     white-space: normal;
   }
 }
+.dialog-content-wide:has(.device-location-fieldset) {
+  max-width: 860px;
+}

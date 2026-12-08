@@ -1,0 +1,67 @@
+.location-map-picker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 20px 0;
+}
+.location-map-picker > p {
+  margin: 0;
+  line-height: 1.6;
+}
+.location-map-canvas {
+  height: 300px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  isolation: isolate;
+  z-index: 0;
+  background: var(--page);
+}
+.location-map-canvas[aria-disabled='true'] {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.location-map-canvas .leaflet-control-zoom a {
+  color: #25352e;
+  background: #fff;
+}
+.location-map-canvas .leaflet-control-attribution {
+  max-width: 100%;
+  white-space: normal;
+  font-size: 10px;
+}
+.location-map-canvas .leaflet-control-attribution a {
+  color: #254f3c;
+}
+.location-map-canvas .leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
+}
+.location-map-marker {
+  background: #254f3c;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #0004;
+}
+.location-map-marker::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  top: 6px;
+  left: 6px;
+}
+.location-map-picker > .button {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .location-map-canvas {
+    height: 260px;
+  }
+}
+.location-map-picker + .device-coordinate-grid {
+  margin-top: 0;
+}

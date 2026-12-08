@@ -260,7 +260,7 @@ export async function createApp() {
       contentSecurityPolicy: {
         directives: {
           // Scans/PDFs are fetched with location headers before creating local URLs.
-          imgSrc: ["'self'", 'data:', 'blob:'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
           frameSrc: ["'self'", 'blob:'],
         },
       },

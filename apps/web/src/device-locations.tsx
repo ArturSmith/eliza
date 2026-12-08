@@ -1,8 +1,9 @@
+import { LocationMap } from './location-map';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { MapPin, LocateFixed, Plus, Pencil, Trash2 } from 'lucide-react';
 import type { Device } from '@eliza/contracts';
-import { api, queryClient, refresh } from './api';
+import { api, queryClient, refresh, useDevices, useSession } from './api';
 import { getDevicePosition } from './device-position';
 import { t, useLanguage } from './i18n';
 import { Button } from './components/ui/button';
@@ -108,6 +109,18 @@ export function DeviceLocationFields({
               'This uses the location of the browser you are using now, even when editing another device.',
             )}
           </p>
+          <LocationMap
+            point={
+              device.originLatitude !== null && device.originLongitude !== null
+                ? { latitude: device.originLatitude, longitude: device.originLongitude }
+                : undefined
+            }
+            radius={device.locationRadius}
+            disabled={busy}
+            onChange={(p) =>
+              onChange({ ...device, originLatitude: p.latitude, originLongitude: p.longitude })
+            }
+          />
         </>
       )}
       {device.locationMode === 'places' && (
@@ -121,6 +134,13 @@ export function DeviceLocationFields({
 }
 export function DeviceLocations() {
   useLanguage();
+  const session = useSession().data;
+  const devices = useDevices();
+  const thisDevice = devices.data?.find((d) => d.id === session?.device.id);
+  const deviceCentre =
+    thisDevice?.originLatitude != null && thisDevice.originLongitude != null
+      ? { latitude: thisDevice.originLatitude, longitude: thisDevice.originLongitude }
+      : undefined;
   const policy = useStoreLocationPolicy();
   const changePolicy = useMutation({
     mutationFn: async (required: boolean) => {
@@ -291,6 +311,7 @@ export function DeviceLocations() {
           if (!open && !save.isPending && !locating) setDraft(null);
         }}
         title={t(draft?.id ? 'Edit location' : 'Add location')}
+        wide
         description={t('Choose the centre and radius of an area where devices may be used.')}
       >
         {draft && (
@@ -313,6 +334,17 @@ export function DeviceLocations() {
                 <LocateFixed size={18} />
                 {locating ? t('Checking device location…') : t('Use current location')}
               </Button>
+              <LocationMap
+                point={
+                  draft.latitude !== undefined && draft.longitude !== undefined
+                    ? { latitude: draft.latitude, longitude: draft.longitude }
+                    : undefined
+                }
+                initialCentre={list.data?.[0] ?? deviceCentre}
+                radius={draft.radius ?? 250}
+                disabled={save.isPending || locating}
+                onChange={(p) => setDraft((d) => (d ? { ...d, ...p } : d))}
+              />
               <div className="device-coordinate-grid">
                 <Field label={t('Latitude')}>
                   <input
