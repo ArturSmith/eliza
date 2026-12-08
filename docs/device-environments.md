@@ -6,6 +6,8 @@ For Checkout, the initial email/password connects the device only. Cashiers stil
 
 ## Location rules
 
+**Temporarily paused:** geographic access checks default to off. The API returns `locationRequired: false`, skips location checks on sign-in and protected requests, and connects new devices without requiring GPS. Existing location rules and map configuration remain saved. Set the server variable `DEVICE_LOCATION_ENFORCEMENT=true` and restart the API to resume enforcement; devices connected during the pause have no origin rule until configured by a manager (the shop-wide policy still applies when resumed). The rules below describe enforcement when enabled.
+
 ### Shop-wide rule
 
 In **Devices → Allowed store locations**, add a point using latitude and longitude (or Use current location), choose its radius, then select **Restrict all shop access**. One point is sufficient for a single shop; multiple places are supported. Enabling requires `devices.manage`, a current policy version and an accurate current position inside an approved area, to avoid locking the manager out accidentally.

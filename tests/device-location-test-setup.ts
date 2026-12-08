@@ -1,3 +1,5 @@
+// Exercise retained geofence behavior in integration fixtures. Individual tests may pause it.
+process.env.DEVICE_LOCATION_ENFORCEMENT = 'true';
 // Simulate the position sent by a browser for existing platform API tests.
 // Production has no test exemption; location-specific tests use nativeFetch.
 export const nativeFetch = globalThis.fetch.bind(globalThis);

@@ -1,4 +1,4 @@
-import { readPosition, checkStoreLocation } from './device-location.js';
+import { readPosition, checkStoreLocation, locationAccessEnabled } from './device-location.js';
 import {
   Body,
   Controller,
@@ -202,7 +202,8 @@ export class RegisterService {
   async enroll(input: unknown, req: AuthRequest, res: Response) {
     const body = parse(z.object({ name: z.string().trim().min(1).max(120) }), input);
     const { user, store, device } = req.context;
-    const position = process.env.ELIZA_DESKTOP === 'true' ? null : readPosition(req);
+    const position =
+      !locationAccessEnabled() || process.env.ELIZA_DESKTOP === 'true' ? null : readPosition(req);
     const secret = token();
     const result = await this.operations.transaction(async (client) => {
       await checkStoreLocation(client, req, store.id, true);

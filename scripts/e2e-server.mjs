@@ -12,6 +12,7 @@ const env = {
   ...process.env,
   DATABASE_URL: url.toString(),
   PORT: '3002',
+  DEVICE_LOCATION_ENFORCEMENT: process.env.DEVICE_LOCATION_ENFORCEMENT ?? 'true',
   APP_ORIGIN: 'http://localhost:5174',
 };
 let child,

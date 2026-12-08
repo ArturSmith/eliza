@@ -330,4 +330,55 @@ describe.sequential('store-wide geographic access', () => {
     legacy.position = null;
     expect((await legacy.request('/products')).status).toBe(200);
   });
+  it('pauses all access checks by default without changing saved rules, and can resume them', async () => {
+    expect((await setPolicy(true)).status).toBe(200);
+    const savedPolicy = await policy();
+    const savedPlaces = (await manager.request('/device-locations')).body;
+    const savedDevices = (await manager.request('/devices')).body;
+    const old = process.env.DEVICE_LOCATION_ENFORCEMENT;
+    delete process.env.DEVICE_LOCATION_ENFORCEMENT;
+    try {
+      manager.position = null;
+      expect((await manager.request('/products')).status).toBe(200);
+      expect((await manager.login()).status).toBe(200);
+      expect((await manager.request('/auth/device-environment')).body.locationRequired).toBe(false);
+      pos.position = null;
+      expect(
+        (await pos.request('/pos/login', { employeeCode: 'OWNER', pin: '123456' })).status,
+      ).toBe(200);
+      for (const environment of ['management', 'pos', 'price_tags', 'price_check']) {
+        const fresh = new Client();
+        fresh.position = null;
+        expect((await fresh.login(environment)).status).toBe(200);
+        expect((await fresh.request('/auth/device-environment')).body).toMatchObject({
+          registered: true,
+          type: environment,
+          locationRequired: false,
+        });
+      }
+      const enrollment = new Client();
+      enrollment.position = null;
+      expect((await enrollment.login()).status).toBe(200);
+      expect((await enrollment.request('/pos/enroll', { name: 'No GPS checkout' })).status).toBe(
+        201,
+      );
+      expect(await policy()).toEqual(savedPolicy);
+      expect((await manager.request('/device-locations')).body).toEqual(savedPlaces);
+      const devices = (await manager.request('/devices')).body;
+      for (const saved of savedDevices)
+        expect(devices.find((d: any) => d.id === saved.id)).toEqual(saved);
+      // Password validation still applies while the geographic gate is paused.
+      expect(
+        (await new Client().request('/auth/login', { ...account, password: 'wrong-password' }))
+          .status,
+      ).toBe(401);
+    } finally {
+      if (old === undefined) delete process.env.DEVICE_LOCATION_ENFORCEMENT;
+      else process.env.DEVICE_LOCATION_ENFORCEMENT = old;
+      manager.position = here;
+    }
+    manager.position = null;
+    expect((await manager.request('/products')).body.code).toBe('DEVICE_LOCATION_REQUIRED');
+    manager.position = here;
+  });
 });

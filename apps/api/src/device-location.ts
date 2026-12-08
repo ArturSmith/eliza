@@ -3,6 +3,8 @@ import type { Request, Response, NextFunction } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { cookie, hash } from './security.js';
+// Temporary pause: keep saved rules and enable them again with this server flag.
+export const locationAccessEnabled = () => process.env.DEVICE_LOCATION_ENFORCEMENT === 'true';
 export const positionSchema = z
   .object({
     latitude: z.number().finite().min(-90).max(90),
@@ -74,6 +76,7 @@ export async function checkStoreLocation(
   storeId: string,
   lock = false,
 ): Promise<boolean> {
+  if (!locationAccessEnabled()) return false;
   // Read the policy after acquiring the lock: place edits may have committed
   // while enrollment was waiting, and need a fresh READ COMMITTED snapshot.
   if (lock) await c.query('SELECT id FROM stores WHERE id=$1 FOR SHARE', [storeId]);
@@ -116,6 +119,7 @@ export async function checkDeviceLocation(
   req: Request,
   device: LocationDevice,
 ) {
+  if (!locationAccessEnabled()) return;
   if (await checkStoreLocation(c, req, device.store_id)) return;
   if (device.location_mode === 'none' || process.env.ELIZA_DESKTOP === 'true') return;
   const position = readPosition(req);
@@ -151,6 +155,10 @@ const publicPaths = new Set([
 ]);
 export function deviceLocationMiddleware(pool: Pool) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    if (!locationAccessEnabled()) {
+      next();
+      return;
+    }
     const path = req.path.toLowerCase().replace(/\/$/, '');
     if (
       !path.startsWith('/api/') ||

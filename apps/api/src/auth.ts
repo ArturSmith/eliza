@@ -1,4 +1,9 @@
-import { readPosition, checkDeviceLocation, checkStoreLocation } from './device-location.js';
+import {
+  readPosition,
+  checkDeviceLocation,
+  checkStoreLocation,
+  locationAccessEnabled,
+} from './device-location.js';
 import { readOnboarding, saveOnboarding } from './onboarding.js';
 import {
   Body,
@@ -191,7 +196,10 @@ export class AuthService {
           throw new ForbiddenException(
             'A manager must connect new devices. Ask your manager to connect this browser first.',
           );
-        const position = process.env.ELIZA_DESKTOP === 'true' ? null : readPosition(req);
+        const position =
+          !locationAccessEnabled() || process.env.ELIZA_DESKTOP === 'true'
+            ? null
+            : readPosition(req);
         const names = {
           management: 'Management browser',
           pos: 'Checkout',
@@ -296,6 +304,7 @@ export class AuthController {
       registered: !!device,
       blocked: device ? !device.active : false,
       locationRequired:
+        locationAccessEnabled() &&
         !!device?.active &&
         (device.location_required ||
           (device.location_mode !== 'none' && process.env.ELIZA_DESKTOP !== 'true')),
@@ -331,7 +340,7 @@ export class AuthController {
       throw new ForbiddenException(
         'A valid setup token is required. Contact the deployment administrator.',
       );
-    if (process.env.ELIZA_DESKTOP !== 'true') readPosition(req);
+    if (locationAccessEnabled() && process.env.ELIZA_DESKTOP !== 'true') readPosition(req);
     const user = await this.auth.setup(body);
     return this.auth.issue(user, req, res);
   }
@@ -343,7 +352,7 @@ export class AuthController {
     await this.auth.limit(req.ip ?? 'local');
     if (!registrationEnabled())
       throw new ForbiddenException('Store registration is currently disabled.');
-    if (process.env.ELIZA_DESKTOP !== 'true') readPosition(req);
+    if (locationAccessEnabled() && process.env.ELIZA_DESKTOP !== 'true') readPosition(req);
     const user = await this.auth.register(body);
     return this.auth.issue(user, req, res);
   }
