@@ -1,9 +1,11 @@
 .ai-purchase-editor {
   min-width: 0;
   margin: 18px 0;
+  display: grid;
+  gap: 20px;
 }
 .ai-purchase-editor > h2 {
-  margin: 0 0 12px;
+  margin: 0;
 }
 .ai-purchase-editor > p {
   line-height: 1.6;
@@ -17,8 +19,19 @@
   margin: 0;
   min-width: 0;
   padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   background: var(--color-background-f1f5eb);
   border-color: var(--color-border-dce6da);
+}
+.ai-purchase-editor .purchasing-form-panel > h2,
+.ai-purchase-editor .purchasing-form-panel > p,
+.ai-purchase-editor .purchasing-form-panel > .field,
+.ai-purchase-editor .purchasing-form-panel > .purchase-draft-footer,
+.ai-purchase-editor .purchasing-form-panel > .purchase-document-confirm,
+.ai-purchase-editor .purchasing-form-panel > .purchasing-form-actions {
+  margin: 0;
 }
 .ai-purchase-editor .purchasing-order-basics {
   display: grid;
@@ -37,8 +50,12 @@
 .ai-purchase-editor .purchasing-order-basics > .purchase-driver-details {
   background: var(--surface);
 }
+.ai-purchase-editor .purchase-driver-details[open] summary {
+  margin: 0;
+}
 .ai-purchase-editor .purchase-driver-details .form-grid {
   margin-top: 16px;
+  margin-bottom: 0;
   gap: 20px;
 }
 .ai-purchase-editor .purchase-draft-scroll {
@@ -114,21 +131,16 @@
   margin-bottom: 10px;
 }
 .ai-purchase-editor .purchase-draft-footer {
-  margin-top: 20px;
   gap: 20px;
 }
 .ai-purchase-editor .purchase-document-confirm {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  margin-top: 20px;
 }
 .ai-purchase-editor .purchase-document-confirm input {
   flex: 0 0 auto;
   margin-top: 4px;
-}
-.ai-purchase-editor .purchasing-form-actions {
-  margin-top: 20px;
 }
 .ai-original-file img {
   display: block;
@@ -184,4 +196,10 @@
   font-size: 11px;
   color: var(--muted);
   pointer-events: none;
+}
+
+.ai-purchase-editor .purchase-unmatched {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
 }
