@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { formatQuantity, quantityInputValue } from './quantity-format';
 import { HistoryPagination, type HistoryPage } from './history-pagination';
 import type { DocumentDraftLine } from './purchase-document';
-import { readDocumentHandoff } from './document-purchase';
+import { readDocumentHandoff, type PurchaseHandoff } from './document-purchase';
 import { countText, t, useLanguage, getLocale } from './i18n';
 import { useState, useEffect, useId, type ReactNode } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -768,11 +768,15 @@ function PricedDraftForm({
   fixedSupplierId,
   fromDocument = false,
   onCancel,
+  initialDocument,
+  invoice = false,
 }: {
   done: (id: string) => void;
   order?: Order;
   fixedSupplierId?: string;
   fromDocument?: boolean;
+  initialDocument?: PurchaseHandoff;
+  invoice?: boolean;
   onCancel?: () => void;
 }) {
   useLanguage();
@@ -786,7 +790,9 @@ function PricedDraftForm({
   const canCreateSupplier = session.user.permissions.includes('suppliers.manage');
   const canCreateProduct = session.user.permissions.includes('catalog.write');
   const [editingVersion] = useState(order?.version);
-  const [handoff] = useState(() => (!order && fromDocument ? readDocumentHandoff() : null));
+  const [handoff] = useState(
+    () => initialDocument ?? (!order && fromDocument ? readDocumentHandoff() : null),
+  );
   const [supplierId, setSupplier] = useState(
     order?.supplier_id ?? fixedSupplierId ?? handoff?.supplierId ?? '',
   );
@@ -836,7 +842,9 @@ function PricedDraftForm({
     returnAmount: order?.return_amount ?? handoff?.returnAmount ?? '',
     documentComment: order?.document_comment ?? handoff?.documentComment ?? '',
   });
-  const [expectedDate, setDate] = useState(order?.expected_date?.slice(0, 10) ?? '');
+  const [expectedDate, setDate] = useState(
+    order?.expected_date?.slice(0, 10) ?? handoff?.expectedDate ?? '',
+  );
   const [notes, setNotes] = useState(order?.notes ?? '');
   const [reviewed, setReviewed] = useState(false);
   const hasScan = !!handoff;
@@ -862,11 +870,11 @@ function PricedDraftForm({
       ],
   );
   useEffect(() => {
-    if (handoff)
+    if (handoff && !invoice)
       document
         .getElementById('purchase-review-row-' + handoff.focusLine)
         ?.scrollIntoView({ block: 'center' });
-  }, [handoff]);
+  }, [handoff, invoice]);
   function selectProduct(index: number, product: Product, keepEnteredCost = false) {
     setLines((current) =>
       current.map((line, i) =>
@@ -875,7 +883,7 @@ function PricedDraftForm({
               ...line,
               productId: product.id,
               unitCost:
-                line.source || (keepEnteredCost && line.unitCost !== '')
+                fromDocument || line.source || (keepEnteredCost && line.unitCost !== '')
                   ? line.unitCost
                   : (() => {
                       const quote = supplierOffers.data?.find(
@@ -886,7 +894,7 @@ function PricedDraftForm({
                         ? fromScaled((toScaled(quote, 4) + 50n) / 100n, 2)
                         : (product.cost ?? '');
                     })(),
-              sellingPrice: product.price ?? '',
+              sellingPrice: fromDocument ? line.sellingPrice : (product.price ?? ''),
             }
           : line,
       ),
@@ -909,9 +917,9 @@ function PricedDraftForm({
       ...current,
       {
         productId: '',
-        quantity: '1',
+        quantity: fromDocument ? '' : '1',
         unitCost: '',
-        taxRate: '0',
+        taxRate: fromDocument ? '' : '0',
         sellingPrice: '',
       },
     ]);
@@ -1095,7 +1103,7 @@ function PricedDraftForm({
           className="purchasing-fields-reset purchase-draft-fields"
         >
           <section className="panel purchasing-form-panel purchasing-order-basics">
-            <h2>{t('Order details')}</h2>
+            <h2>{t(invoice ? 'Invoice details' : 'Order details')}</h2>
             {!fixedSupplierId && (
               <>
                 <SearchSelect
@@ -1117,7 +1125,7 @@ function PricedDraftForm({
                     }))}
                   createLabel={canCreateSupplier ? t('Add new supplier') : undefined}
                   onCreate={() => {
-                    setSupplierPrefill(undefined);
+                    setSupplierPrefill(handoff?.supplierPrefill);
                     setAddingSupplier(true);
                   }}
                   onSelect={setSupplier}
@@ -1169,12 +1177,26 @@ function PricedDraftForm({
                 ) || undefined
               }
             >
-              <summary>{t('Driver details (optional)')}</summary>
+              <summary>
+                {t(invoice ? 'Additional document details' : 'Driver details (optional)')}
+              </summary>
               <div className="form-grid">
                 {(
                   [
                     ['driverName', 'Driver'],
                     ['driverPhone', 'Driver phone'],
+                    ...(invoice
+                      ? ([
+                          ['buyerName', 'Buyer'],
+                          ['buyerDetails', 'Buyer details'],
+                          ['goodsNumber', 'Goods number'],
+                          ['buyerTaxNumber', 'Buyer tax number'],
+                          ['grossWeight', 'Gross weight'],
+                          ['documentVat', 'VAT on document'],
+                          ['returnAmount', 'Return amount'],
+                          ['documentComment', 'Document comment'],
+                        ] as const)
+                      : []),
                   ] as const
                 ).map(([key, label]) => (
                   <Field key={key} label={t(label)}>
@@ -1456,7 +1478,7 @@ function PricedDraftForm({
             <ErrorMessage error={mutation.error} />
             <div className="purchasing-form-actions">
               <Button disabled={mutation.isPending}>
-                {mutation.isPending ? t('Saving…') : t('Save draft')}
+                {mutation.isPending ? t('Saving…') : t(invoice ? 'Create invoice' : 'Save draft')}
               </Button>
               {onCancel && (
                 <Button

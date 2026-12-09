@@ -3156,5 +3156,17 @@
   "Choose location on map": "Выбрать место на карте",
   "Click the map or drag the marker to choose the allowed location. The circle shows the access radius.": "Нажмите на карту или передвиньте маркер, чтобы выбрать разрешённое место. Круг показывает радиус доступа.",
   "The map could not be loaded. You can still enter coordinates manually or use your current location.": "Не удалось загрузить карту. Можно ввести координаты вручную или использовать текущее местоположение.",
-  "Use map centre": "Выбрать центр карты"
+  "Use map centre": "Выбрать центр карты",
+  "Invoice details": "Реквизиты накладной",
+  "Additional document details": "Дополнительные реквизиты документа",
+  "Create invoice": "Создать накладную",
+  "Invoice created": "Накладная создана",
+  "Open invoice": "Открыть накладную",
+  "Editable invoice": "Редактируемая накладная",
+  "Review invoice": "Проверьте накладную",
+  "Supplier on document": "Поставщик в документе",
+  "Document currency": "Валюта документа",
+  "Original document and extracted data": "Оригинал документа и распознанные данные",
+  "Review the extracted details below. Missing information stays blank; fill it in before creating the invoice.": "Проверьте распознанные данные. Неизвестные значения оставлены пустыми — заполните их перед созданием накладной.",
+  "The invoice is saved as a draft. Confirm delivery separately to update stock and record payment.": "Накладная сохранена как черновик. Для изменения остатков и учёта оплаты отдельно подтвердите приёмку."
 }

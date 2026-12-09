@@ -6,7 +6,7 @@ The result appears directly in the chat as a draft, with the original file above
 
 The original bytes and the extracted/edited JSON are stored in PostgreSQL by migration `0021_scanned_documents.sql`; migration `0023_scanned_document_drafts.sql` distinguishes drafts from saved digital documents. The original file endpoint and document endpoints require an authenticated user with purchasing read access. Scanning and saving require purchasing write access. The app caps scans at five per minute per store. Files are store-scoped and included in database backups. If scans become numerous or large, move original files to private object storage and keep only references in PostgreSQL.
 
-Digital scanned documents are separate from purchase orders. Scanning or saving a document does not create a supplier, product, purchase order, or inventory movement. Connecting a saved digital invoice to purchasing is future work.
+Digital scanned documents are separate from purchase orders. Scanning or saving a document does not create a supplier, product, purchase order, or inventory movement. In Eliza AI, users with purchasing write and cost permissions can now review an editable invoice form immediately after scanning, then explicitly select **Create invoice**. This saves a purchase draft through the normal purchasing API, with no receipt, stock, selling-price or payment changes until the existing delivery workflow is confirmed.
 
 ## Dense tables and accuracy
 

@@ -104,6 +104,7 @@ test('scans, edits, saves, and reopens a digital invoice inside Eliza AI', async
   await page.goto('/ai');
   await page.locator('input[type="file"][aria-label="Upload document"]').setInputFiles({ name: 'invoice.png', mimeType: 'image/png', buffer: pixel });
   await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('Original document and extracted data', { exact: true }).click();
   const paper = page.locator('.ai-digital-document .document-paper');
   await expect(paper.getByRole('heading', { name: 'Реализация товаров № U2-12670' })).toBeVisible();
   await expect(paper.locator('tbody tr')).toHaveCount(9);

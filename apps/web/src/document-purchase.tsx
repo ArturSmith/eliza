@@ -23,6 +23,8 @@ export type PurchaseHandoff = {
   supplierId: string;
   reference: string;
   date: string;
+  expectedDate?: string;
+  supplierPrefill?: Partial<Supplier>;
   buyerName: string;
   buyerDetails: string;
   driverName: string;

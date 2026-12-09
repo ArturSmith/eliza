@@ -876,7 +876,7 @@ export class PurchasingController {
   private async details(c: PoolClient, id: string, store: string) {
     const p = (
       await c.query(
-        `SELECT p.*,(SELECT name FROM employees WHERE id=p.closed_by) AS closed_by_name,p.payment_due_date::text,
+        `SELECT p.*,(SELECT name FROM employees WHERE id=p.closed_by) AS closed_by_name,p.payment_due_date::text,p.document_date::text,p.expected_date::text,
 (p.payment_status='unpaid' AND p.status IN ('ordered','partially_received','received','closed') AND p.payment_due_date IS NOT NULL AND p.payment_due_date < (now() AT TIME ZONE (SELECT timezone FROM stores WHERE id=p.store_id))::date) AS payment_overdue,s.name AS "supplierName",s.code AS "supplierCode",s.phone AS "supplierPhone",s.whatsapp_phone AS "supplierWhatsAppPhone",s.company_number AS "supplierCompanyNumber",s.contact_name AS "supplierContactName",s.contact_phone AS "supplierContactPhone" FROM purchases p JOIN suppliers s ON s.id=p.supplier_id WHERE p.id=$1 AND p.store_id=$2`,
         [id, store],
       )

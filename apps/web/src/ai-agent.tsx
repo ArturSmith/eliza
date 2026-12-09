@@ -6,6 +6,7 @@ import { api, apiResponse, queryClient, useProducts, useSession } from './api';
 import { ErrorMessage } from './forms';
 import { Dialog } from './components/ui/dialog';
 import { t, useLanguage } from './i18n';
+import { DocumentInvoiceEditor } from './document-invoice';
 import { DocumentViewer, type DocumentRecord } from './scanned-documents';
 
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
@@ -490,11 +491,17 @@ export function AiAgentPage() {
                   <p className="ai-document-note">{t('Save edits before asking Eliza about them.')}</p>
                   <ErrorMessage error={activeDocument.error} />
                   {activeDocument.isPending && !visibleDocument && <p>{t('Loading…')}</p>}
-                  {visibleDocument && <DocumentViewer record={visibleDocument} canEdit={canUpload} onSaved={(next) => {
+                  {visibleDocument && <>
+                    {canUpload && session.data?.user.permissions.includes('purchases.cost') && <DocumentInvoiceEditor record={visibleDocument} />}
+                    <details className="ai-invoice-source" open={!canUpload || !session.data?.user.permissions.includes('purchases.cost')}>
+                      <summary>{t('Original document and extracted data')}</summary>
+                      <DocumentViewer record={visibleDocument} canEdit={canUpload} onSaved={(next) => {
                     setDocumentRecord(next);
                     queryClient.setQueryData(['scanned-document', next.id], next);
                     void queryClient.invalidateQueries({ queryKey: ['scanned-documents'] });
-                  }} />}
+                  }} />
+                    </details>
+                  </>}
                 </div>
               </div>
             )}

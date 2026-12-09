@@ -28,3 +28,11 @@ expiry allowances, dated incoming orders, pack rounding, order-by date and warni
 Insufficient history or missing supply facts must not become invented quantities.
 The report is a planning estimate, not a seasonality or lost-demand forecast. It
 creates no purchase orders and sends no notifications.
+
+## Create an invoice from a scan
+
+Upload a supplier document in the chat. As soon as scanning finishes, an editable invoice appears below the conversation; the original file and raw extraction stay under **Original document and extracted data**. The form includes supplier selection, document reference/date, expected delivery, optional buyer/driver details, and a product table with quantity, stock-unit cost, tax and optional selling price. Users can select or create catalogue records and add/remove rows. Unreadable descriptions remain as rows for review. Unknown values stay empty rather than being replaced by catalogue costs, selling prices, a quantity of one or zero tax. Only reliable unique product identifiers or confident text matches are selected; every match is still subject to the user's final review.
+
+Confirm the document check and click **Create invoice** to save a purchase draft without leaving the chat. The existing validated, store-scoped, idempotent purchasing command handles the write; the language model does not submit it. Saving the draft does not receive stock, change selling prices, pay a supplier or alter profit. Open the invoice to continue the existing order/delivery workflow. More than 100 source rows require splitting the document; missing-row and calculation warnings stay visible. No new AI credentials, model calls or database migrations are introduced.
+
+Verification: `tests/document-invoice.unit.test.ts` checks blank values, printed dates/tax, ambiguous matches and unreadable rows; `tests/e2e/document-invoice.spec.ts` mocks only the provider's scan/chat output, edits the invoice in the real UI, saves through the real API and verifies totals and unchanged stock.

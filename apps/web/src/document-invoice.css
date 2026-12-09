@@ -1,0 +1,165 @@
+.ai-purchase-editor {
+  min-width: 0;
+  margin: 18px 0;
+}
+.ai-purchase-editor > h2 {
+  margin: 0 0 12px;
+}
+.ai-purchase-editor > p {
+  line-height: 1.6;
+}
+.ai-purchase-editor .purchase-draft-fields {
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+}
+.ai-purchase-editor .purchasing-form-panel {
+  margin: 0;
+  min-width: 0;
+  padding: 20px;
+}
+.ai-purchase-editor .purchasing-order-basics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.ai-purchase-editor .purchasing-order-basics > .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  grid-row: auto;
+}
+.ai-purchase-editor .purchasing-order-basics .field {
+  margin-bottom: 0;
+}
+.ai-purchase-editor .purchasing-order-basics > .purchase-driver-details {
+  padding-top: 8px;
+}
+.ai-purchase-editor .purchase-driver-details .form-grid {
+  margin-top: 16px;
+  gap: 20px;
+}
+.ai-purchase-editor .purchase-draft-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+.ai-purchase-editor .purchase-draft-table {
+  display: table;
+  width: 100%;
+  min-width: 1160px;
+  table-layout: fixed;
+}
+.ai-purchase-editor .purchase-draft-table thead {
+  display: table-header-group;
+}
+.ai-purchase-editor .purchase-draft-table tbody {
+  display: table-row-group;
+}
+.ai-purchase-editor .purchase-draft-table tr {
+  display: table-row;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ai-purchase-editor .purchase-draft-table th,
+.ai-purchase-editor .purchase-draft-table td,
+.ai-purchase-editor .purchase-draft-table td:first-child,
+.ai-purchase-editor .purchase-draft-table td.purchase-line-field {
+  display: table-cell;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  text-align: left;
+}
+.ai-purchase-editor .purchase-draft-table th {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ai-purchase-editor .purchase-draft-table td::before {
+  display: none;
+}
+.ai-purchase-editor .purchase-draft-table th:nth-child(1) {
+  width: 40px;
+}
+.ai-purchase-editor .purchase-draft-table th:nth-child(2) {
+  width: 290px;
+}
+.ai-purchase-editor .purchase-draft-table th:nth-child(3) {
+  width: 85px;
+}
+.ai-purchase-editor .purchase-draft-table th:nth-child(n + 4) {
+  width: 125px;
+}
+.ai-purchase-editor .purchase-draft-table .search-select-label {
+  display: none;
+}
+.ai-purchase-editor .purchase-draft-table .search-select-panel {
+  min-width: 250px;
+}
+.ai-purchase-editor .purchase-draft-table .purchase-barcode-scan {
+  margin-top: 10px;
+}
+.ai-purchase-editor .purchase-draft-table input {
+  width: 100%;
+  height: 42px;
+}
+.ai-purchase-editor .purchase-draft-source {
+  margin-bottom: 10px;
+}
+.ai-purchase-editor .purchase-draft-footer {
+  margin-top: 20px;
+  gap: 20px;
+}
+.ai-purchase-editor .purchase-document-confirm {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 20px;
+}
+.ai-purchase-editor .purchase-document-confirm input {
+  flex: 0 0 auto;
+  margin-top: 4px;
+}
+.ai-purchase-editor .purchasing-form-actions {
+  margin-top: 20px;
+}
+.ai-invoice-source {
+  margin: 24px 0;
+}
+.ai-invoice-source > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+}
+.ai-invoice-source[open] > summary {
+  margin-bottom: 12px;
+}
+.ai-invoice-created {
+  margin: 20px 0;
+  padding: 24px;
+}
+@media (max-width: 640px) {
+  .ai-purchase-editor .purchasing-order-basics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ai-purchase-editor .purchasing-form-panel {
+    padding: 16px;
+  }
+  .ai-purchase-editor .purchase-draft-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media print {
+  .ai-purchase-editor,
+  .ai-invoice-created,
+  .ai-invoice-source > summary {
+    display: none !important;
+  }
+  .ai-invoice-source::details-content {
+    content-visibility: visible !important;
+    display: block !important;
+  }
+}

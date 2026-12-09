@@ -18,7 +18,7 @@ describe('purchase preview from reconstructed document', () => {
       ], rows: [{ rowNumber: '1', cells: ['MILK', 'Milk', '2 шт', '3,00'] }], footerRows: [],
     }] });
     expect(preview).toMatchObject({ supplierName: 'ИП Магомадов Р.А.', reference: 'U2-12670', date: '2026-09-08', tooManyRows: false });
-    expect(preview.rows).toEqual([{ description: 'Milk', sku: 'MILK', barcode: '', quantity: '2', unitCost: '3.00', derivedCost: false }]);
+    expect(preview.rows).toEqual([{ description: 'Milk', sku: 'MILK', barcode: '', quantity: '2', unitCost: '3.00', derivedCost: false, taxRate: '' }]);
   });
   it('keeps supplier, representative, buyer and driver distinct', () => {
     const preview = documentPurchasePreview({ ...base,
