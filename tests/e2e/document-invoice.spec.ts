@@ -124,6 +124,10 @@ test('creates an invoice from an editable table in AI chat without inventing mis
   const editor = page.getByRole('region', { name: 'Editable invoice' });
   // A named section has an implicit region role.
   await expect(editor).toBeVisible();
+  await expect(editor.getByText('Supplier on document', { exact: false })).toHaveCount(0);
+  await expect(editor.getByText('Document currency', { exact: false })).toHaveCount(0);
+  await expect(editor.locator('.supplier-summary')).toHaveCount(0);
+  await expect(editor.locator('.purchase-money-input > span').first()).toHaveText('NOK');
   await expect(editor.getByText('Quantity × price differs', { exact: false })).toHaveCount(0);
   await expect(
     editor.getByText('The printed total could not be read as a number.', { exact: true }),
@@ -147,6 +151,7 @@ test('creates an invoice from an editable table in AI chat without inventing mis
   await second.getByLabel('Quantity', { exact: true }).fill('3');
   await second.getByLabel('Unit cost excl. tax', { exact: true }).fill('5.00');
   await second.getByLabel('Purchase tax %').fill('0');
+  await expect(editor.locator('.purchase-draft-totals')).toContainText('NOK');
   await editor.getByLabel('Supplier reference').fill('INV-REVIEWED');
   await editor.getByLabel('Document date (optional)').fill('2026-12-09');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -191,4 +196,29 @@ test('creates an invoice from an editable table in AI chat without inventing mis
   });
   const catalogue = await (await page.request.get('/api/products')).json();
   for (const item of catalogue) expect(item.stock).toBe('0.000');
+
+  // Unknown scanned names remain in the field without pretending a supplier ID exists.
+  record.edited.parties[0].name = 'NordMat Demo AS';
+  record.version = 2;
+  await page.goto('/ai?document=' + docId);
+  const supplierField = editor.locator('.purchasing-order-basics > .search-select');
+  await expect(supplierField).toContainText('NordMat Demo AS');
+  await expect(supplierField).toContainText('Supplier not found.');
+  await expect(editor.getByRole('button', { name: 'Create invoice', exact: true })).toBeDisabled();
+  await supplierField.getByRole('button').click();
+  await supplierField.getByRole('option', { name: /Document dairy/ }).click();
+  await expect(editor.locator('.invoice-supplier-missing')).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Create invoice', exact: true })).toBeEnabled();
+  // Or create the scanned supplier explicitly, using its prefilled details.
+  await page.reload();
+  await editor.getByRole('button', { name: 'Create new supplier', exact: true }).click();
+  await expect(editor.getByLabel('Supplier name', { exact: true })).toHaveValue('NordMat Demo AS');
+  await editor.getByLabel('Supplier code', { exact: true }).fill('NORD-DEMO');
+  await editor.getByRole('button', { name: 'Save supplier', exact: true }).click();
+  await expect(supplierField).toContainText('NordMat Demo AS');
+  await expect(supplierField).toContainText('NORD-DEMO');
+  await expect(editor.locator('.invoice-supplier-missing')).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Create invoice', exact: true })).toBeEnabled();
+  const suppliers = await (await page.request.get('/api/suppliers')).json();
+  expect(suppliers.filter((entry: any) => entry.name === 'NordMat Demo AS')).toHaveLength(1);
 });

@@ -826,6 +826,8 @@ function PricedDraftForm({
     ...createdSuppliers.filter((s) => !suppliers.data?.some((item) => item.id === s.id)),
   ];
   const selectedSupplier = availableSuppliers.find((s) => s.id === supplierId);
+  const unmatchedSupplierName =
+    invoice && !supplierId ? handoff?.supplierPrefill?.name?.trim() : '';
   const [reference, setReference] = useState(order?.supplier_reference ?? handoff?.reference ?? '');
   const [documentDate, setDocumentDate] = useState(
     order?.document_date?.slice(0, 10) ?? handoff?.date ?? '',
@@ -1110,10 +1112,17 @@ function PricedDraftForm({
                   label={t('Supplier')}
                   placeholder={t('Select a supplier')}
                   value={
-                    selectedSupplier && {
-                      title: selectedSupplier.name,
-                      subtitle: selectedSupplier.code,
-                    }
+                    selectedSupplier
+                      ? {
+                          title: selectedSupplier.name,
+                          subtitle: selectedSupplier.code,
+                        }
+                      : unmatchedSupplierName
+                        ? {
+                            title: unmatchedSupplierName,
+                            subtitle: t('Supplier not found.'),
+                          }
+                        : undefined
                   }
                   options={(availableSuppliers ?? [])
                     .filter((s) => s.active)
@@ -1130,9 +1139,34 @@ function PricedDraftForm({
                   }}
                   onSelect={setSupplier}
                 />
+                {unmatchedSupplierName && (
+                  <div className="invoice-supplier-missing" role="status">
+                    <span>
+                      {t(
+                        canCreateSupplier
+                          ? 'This supplier is not in your catalogue. Create it or choose an existing supplier.'
+                          : 'This supplier is not in your catalogue. Choose an existing supplier or ask a manager to create it.',
+                      )}
+                    </span>
+                    {canCreateSupplier && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setSupplierPrefill(handoff?.supplierPrefill);
+                          setAddingSupplier(true);
+                        }}
+                      >
+                        {t('Create new supplier')}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </>
             )}
-            {selectedSupplier && <SupplierSummary supplier={selectedSupplier} compact />}
+            {selectedSupplier && !invoice && (
+              <SupplierSummary supplier={selectedSupplier} compact />
+            )}
             <div className="purchase-reference-row">
               <div>
                 <Field label={t('Supplier reference')}>
@@ -1372,13 +1406,16 @@ function PricedDraftForm({
                           />
                         </td>
                         <td className="purchase-line-field" data-label={t('Unit cost excl. tax')}>
-                          <input
-                            aria-label={t('Unit cost excl. tax')}
-                            required
-                            inputMode="decimal"
-                            value={line.unitCost}
-                            onChange={(e) => updateLine(index, 'unitCost', e.target.value)}
-                          />
+                          <div className={invoice ? 'purchase-money-input' : undefined}>
+                            <input
+                              aria-label={t('Unit cost excl. tax')}
+                              required
+                              inputMode="decimal"
+                              value={line.unitCost}
+                              onChange={(e) => updateLine(index, 'unitCost', e.target.value)}
+                            />
+                            {invoice && <span aria-hidden="true">{currency}</span>}
+                          </div>
                           {product && (
                             <CostComparison
                               cost={line.unitCost}
@@ -1391,12 +1428,15 @@ function PricedDraftForm({
                           className="purchase-line-field"
                           data-label={t('Selling price incl. tax')}
                         >
-                          <input
-                            aria-label={t('Proposed selling price incl. tax (optional)')}
-                            inputMode="decimal"
-                            value={line.sellingPrice}
-                            onChange={(e) => updateLine(index, 'sellingPrice', e.target.value)}
-                          />
+                          <div className={invoice ? 'purchase-money-input' : undefined}>
+                            <input
+                              aria-label={t('Proposed selling price incl. tax (optional)')}
+                              inputMode="decimal"
+                              value={line.sellingPrice}
+                              onChange={(e) => updateLine(index, 'sellingPrice', e.target.value)}
+                            />
+                            {invoice && <span aria-hidden="true">{currency}</span>}
+                          </div>
                         </td>
                         <td className="purchase-line-field" data-label={t('Purchase tax %')}>
                           <input
@@ -1477,7 +1517,7 @@ function PricedDraftForm({
             </Field>
             <ErrorMessage error={mutation.error} />
             <div className="purchasing-form-actions">
-              <Button disabled={mutation.isPending}>
+              <Button disabled={mutation.isPending || (invoice && !selectedSupplier?.active)}>
                 {mutation.isPending ? t('Saving…') : t(invoice ? 'Create invoice' : 'Save draft')}
               </Button>
               {onCancel && (

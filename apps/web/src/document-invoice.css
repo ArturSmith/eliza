@@ -17,6 +17,8 @@
   margin: 0;
   min-width: 0;
   padding: 20px;
+  background: var(--color-background-f1f5eb);
+  border-color: var(--color-border-dce6da);
 }
 .ai-purchase-editor .purchasing-order-basics {
   display: grid;
@@ -33,7 +35,7 @@
   margin-bottom: 0;
 }
 .ai-purchase-editor .purchasing-order-basics > .purchase-driver-details {
-  padding-top: 8px;
+  background: var(--surface);
 }
 .ai-purchase-editor .purchase-driver-details .form-grid {
   margin-top: 16px;
@@ -43,6 +45,9 @@
   max-width: 100%;
   overflow-x: auto;
   padding-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--color-border-dce6da);
+  border-radius: 12px;
 }
 .ai-purchase-editor .purchase-draft-table {
   display: table;
@@ -152,4 +157,31 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+.ai-purchase-editor .invoice-supplier-missing {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ai-purchase-editor .purchase-money-input {
+  position: relative;
+  min-width: 0;
+}
+.ai-purchase-editor .purchase-money-input input {
+  padding-right: 45px;
+}
+.ai-purchase-editor .purchase-money-input > span {
+  position: absolute;
+  right: 10px;
+  top: 0;
+  line-height: 42px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
 }

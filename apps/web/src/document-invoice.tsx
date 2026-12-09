@@ -58,21 +58,6 @@ function InvoiceForm({
   return (
     <section className="ai-purchase-editor" aria-label={t('Editable invoice')}>
       <h2>{t('Review invoice')}</h2>
-      <p className="muted">
-        {t(
-          'Review the extracted details below. Missing information stays blank; fill it in before creating the invoice.',
-        )}
-      </p>
-      {preview.supplierName && (
-        <p>
-          {t('Supplier on document')}: <strong>{preview.supplierName}</strong>
-        </p>
-      )}
-      {record.edited.currency && (
-        <p className="muted">
-          {t('Document currency')}: {record.edited.currency}
-        </p>
-      )}
       {preview.tooManyRows ? (
         <p className="notice">
           {t(

@@ -3169,5 +3169,7 @@
   "View original document": "Посмотреть оригинал документа",
   "Review the extracted details below. Missing information stays blank; fill it in before creating the invoice.": "Проверьте распознанные данные. Неизвестные значения оставлены пустыми — заполните их перед созданием накладной.",
   "The invoice is saved as a draft. Confirm delivery separately to update stock and record payment.": "Накладная сохранена как черновик. Для изменения остатков и учёта оплаты отдельно подтвердите приёмку.",
-  "Compare the invoice with the uploaded file.": "Сверьте накладную с загруженным файлом."
+  "Compare the invoice with the uploaded file.": "Сверьте накладную с загруженным файлом.",
+  "This supplier is not in your catalogue. Create it or choose an existing supplier.": "Такого поставщика нет в справочнике. Создайте его или выберите существующего.",
+  "This supplier is not in your catalogue. Choose an existing supplier or ask a manager to create it.": "Такого поставщика нет в справочнике. Выберите существующего или попросите менеджера создать его."
 }

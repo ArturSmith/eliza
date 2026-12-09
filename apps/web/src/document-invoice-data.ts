@@ -72,6 +72,7 @@ export function documentInvoiceData(
     date: preview.date,
     expectedDate: preview.expectedDate,
     supplierPrefill: {
+      code: preview.supplierCode,
       name: preview.supplierName,
       phone: preview.supplierPhone,
       companyNumber: preview.companyNumber,
