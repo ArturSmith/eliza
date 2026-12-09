@@ -7,7 +7,7 @@ import { ErrorMessage } from './forms';
 import { Dialog } from './components/ui/dialog';
 import { t, useLanguage } from './i18n';
 import { DocumentInvoiceEditor } from './document-invoice';
-import { DocumentViewer, type DocumentRecord } from './scanned-documents';
+import { DocumentViewer, OriginalDocumentFile, type DocumentRecord } from './scanned-documents';
 
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 type ProposedAction = {
@@ -152,6 +152,7 @@ export function AiAgentPage() {
   const [activeDocumentId, setActiveDocumentId] = useState(() => new URLSearchParams(window.location.search).get('document') || '');
   const [documentRecord, setDocumentRecord] = useState<DocumentRecord | null>(null);
   const [documentExpanded, setDocumentExpanded] = useState(true);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [documentName, setDocumentName] = useState('');
   const [showDocuments, setShowDocuments] = useState(false);
   const [documentSearch, setDocumentSearch] = useState('');
@@ -225,6 +226,7 @@ export function AiAgentPage() {
   const chosen = documents.data?.find((doc) => doc.id === documentId);
   const visibleDocument = documentRecord?.id === activeDocumentId ? documentRecord : activeDocument.data;
   function openDocument(next: string) {
+    setShowOriginal(false);
     setActiveDocumentId(next);
     setDocumentExpanded(true);
     if (!next) { setDocumentId(''); setDocumentName(''); }
@@ -485,26 +487,27 @@ export function AiAgentPage() {
                     <strong>{t('Digital document')}</strong>
                     {visibleDocument?.filename && <span>{visibleDocument.filename}</span>}
                   </button>
+                  <button type="button" onClick={() => setShowOriginal(true)} aria-label={t('View original document')} title={t('View original document')}><FileText size={18} /></button>
                   <button type="button" onClick={() => openDocument('')} aria-label={t('Close document')}><X size={18} /></button>
                 </div>
                 <div id="digital-document-content" className={'ai-digital-content' + (documentExpanded ? '' : ' is-collapsed')}>
-                  <p className="ai-document-note">{t('Save edits before asking Eliza about them.')}</p>
+                  {!(canUpload && session.data?.user.permissions.includes('purchases.cost')) && <p className="ai-document-note">{t('Save edits before asking Eliza about them.')}</p>}
                   <ErrorMessage error={activeDocument.error} />
                   {activeDocument.isPending && !visibleDocument && <p>{t('Loading…')}</p>}
-                  {visibleDocument && <>
-                    {canUpload && session.data?.user.permissions.includes('purchases.cost') && <DocumentInvoiceEditor record={visibleDocument} />}
-                    <details className="ai-invoice-source" open={!canUpload || !session.data?.user.permissions.includes('purchases.cost')}>
-                      <summary>{t('Original document and extracted data')}</summary>
-                      <DocumentViewer record={visibleDocument} canEdit={canUpload} onSaved={(next) => {
-                    setDocumentRecord(next);
-                    queryClient.setQueryData(['scanned-document', next.id], next);
-                    void queryClient.invalidateQueries({ queryKey: ['scanned-documents'] });
-                  }} />
-                    </details>
-                  </>}
+                  {visibleDocument && (canUpload && session.data?.user.permissions.includes('purchases.cost')
+                    ? <DocumentInvoiceEditor record={visibleDocument} />
+                    : <DocumentViewer record={visibleDocument} canEdit={canUpload} onSaved={(next) => {
+                        setDocumentRecord(next);
+                        queryClient.setQueryData(['scanned-document', next.id], next);
+                        void queryClient.invalidateQueries({ queryKey: ['scanned-documents'] });
+                      }} />)}
+
                 </div>
               </div>
             )}
+            <Dialog open={showOriginal && !!visibleDocument} onOpenChange={setShowOriginal} title={t('Original scanned document')} description={t('Compare the invoice with the uploaded file.')} wide>
+              {showOriginal && visibleDocument && <div className="ai-original-file"><OriginalDocumentFile key={visibleDocument.id} record={visibleDocument} /></div>}
+            </Dialog>
             <div ref={end} />
           </div>
         </div>

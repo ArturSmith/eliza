@@ -125,16 +125,17 @@
 .ai-purchase-editor .purchasing-form-actions {
   margin-top: 20px;
 }
-.ai-invoice-source {
-  margin: 24px 0;
+.ai-original-file img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
 }
-.ai-invoice-source > summary {
-  cursor: pointer;
-  font-weight: 600;
-  padding: 12px 0;
-}
-.ai-invoice-source[open] > summary {
-  margin-bottom: 12px;
+.ai-original-file iframe {
+  display: block;
+  width: 100%;
+  height: 70dvh;
+  border: 0;
 }
 .ai-invoice-created {
   margin: 20px 0;
@@ -150,16 +151,5 @@
   .ai-purchase-editor .purchase-draft-footer {
     flex-direction: column;
     align-items: stretch;
-  }
-}
-@media print {
-  .ai-purchase-editor,
-  .ai-invoice-created,
-  .ai-invoice-source > summary {
-    display: none !important;
-  }
-  .ai-invoice-source::details-content {
-    content-visibility: visible !important;
-    display: block !important;
   }
 }

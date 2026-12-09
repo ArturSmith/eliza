@@ -37,7 +37,7 @@ function displayAmount(value: string | null, currency: string, language: string)
     }).format(number) + (currency ? ' ' + currency : '')
   );
 }
-function OriginalDocumentFile({ record }: { record: DocumentRecord }) {
+export function OriginalDocumentFile({ record }: { record: DocumentRecord }) {
   const file = useQuery({
     queryKey: ['document-file', record.id],
     queryFn: async () => (await apiResponse('/documents/' + record.id + '/file')).blob(),

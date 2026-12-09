@@ -91,7 +91,11 @@ export type DocumentValidation = {
 
 /** Parse printed amounts without converting currency. Decimal separators can be comma or dot. */
 export function parsePrintedAmount(raw: string): bigint | null {
-  const compact = raw.replace(/[\s\u00a0\u202f₽$€£]/g, '');
+  const currency = '(?:NOK|USD|EUR|GBP|RUB|SEK|DKK|CHF|PLN|kr\\.?|руб\\.?)';
+  const compact = raw.trim()
+    .replace(new RegExp('^' + currency + '\\s*', 'i'), '')
+    .replace(new RegExp('\\s*' + currency + '$', 'i'), '')
+    .replace(/[\s\u00a0\u202f₽$€£]/g, '');
   if (!compact || !/^-?[\d.,]+$/.test(compact)) return null;
   const lastComma = compact.lastIndexOf(',');
   const lastDot = compact.lastIndexOf('.');
@@ -202,6 +206,33 @@ function parsePrintedQuantity(raw: string): bigint | null {
   const [whole, fraction = ''] = compact.split('.');
   return BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0') || '0');
 }
+function taxBasis(label: string): 'net' | 'gross' | null {
+  if (/без\s*(ндс|налог)|(?:excl(?:uding)?\.?|without)\s*(vat|tax)/i.test(label)) return 'net';
+  if (/(?:^|\s)с\s*(ндс|налог)|включая\s*(ндс|налог)|(?:incl(?:uding)?\.?|with)\s*(vat|tax)/i.test(label)) return 'gross';
+  return null;
+}
+function expectedPrintedLineAmount(table: DocumentData['tables'][number], row: DocumentData['tables'][number]['rows'][number], quantity: bigint, price: bigint, priceIndex: number, amountIndex: number): bigint | null {
+  const priceBasis = taxBasis(table.columns[priceIndex].label);
+  const amountBasis = taxBasis(table.columns[amountIndex].label);
+  const amount = (quantity * price + 500n) / 1000n;
+  const rateIndex = table.columns.findIndex((column, index) =>
+    /vat|tax|ндс|налог/i.test(column.label) &&
+    (/%|rate|ставка/i.test(column.label) || /%\s*$/.test(row.cells[index] ?? '')),
+  );
+  if (priceBasis && amountBasis && priceBasis !== amountBasis) {
+    if (rateIndex < 0) return null; // Different tax bases cannot be compared without a printed rate.
+    const raw = (row.cells[rateIndex] ?? '').trim().replace(/%$/, '').trim().replace(',', '.');
+    if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(raw)) return null;
+    const [whole, fraction = ''] = raw.split('.');
+    const rate = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+    if (rate > 10000n) return null;
+    const factor = 10000n + rate;
+    return priceBasis === 'net' ? (amount * factor + 5000n) / 10000n : (amount * 10000n + factor / 2n) / factor;
+  }
+  // A printed tax rate alone does not tell us which amount includes tax.
+  if (rateIndex >= 0 && (!priceBasis || !amountBasis)) return null;
+  return amount;
+}
 export function validateDocument(data: DocumentData): DocumentValidation {
   const warnings: string[] = [...data.extractionWarnings];
   let sum = 0n;
@@ -260,7 +291,9 @@ export function validateDocument(data: DocumentData): DocumentValidation {
         if (quantityIndex >= 0 && priceIndex >= 0) {
           const quantity = parsePrintedQuantity(row.cells[quantityIndex] ?? '');
           const price = parsePrintedAmount(row.cells[priceIndex] ?? '');
-          if (quantity !== null && price !== null && (quantity * price + 500n) / 1000n !== value)
+          const expected = quantity !== null && price !== null
+            ? expectedPrintedLineAmount(table, row, quantity, price, priceIndex, amountIndex) : null;
+          if (expected !== null && expected !== value)
             warnings.push(`Quantity × price differs from printed amount in ${table.title || 'table'} row ${row.rowNumber || 'unknown'}.`);
         }
       }

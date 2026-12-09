@@ -3166,7 +3166,8 @@
   "Review invoice": "Проверьте накладную",
   "Supplier on document": "Поставщик в документе",
   "Document currency": "Валюта документа",
-  "Original document and extracted data": "Оригинал документа и распознанные данные",
+  "View original document": "Посмотреть оригинал документа",
   "Review the extracted details below. Missing information stays blank; fill it in before creating the invoice.": "Проверьте распознанные данные. Неизвестные значения оставлены пустыми — заполните их перед созданием накладной.",
-  "The invoice is saved as a draft. Confirm delivery separately to update stock and record payment.": "Накладная сохранена как черновик. Для изменения остатков и учёта оплаты отдельно подтвердите приёмку."
+  "The invoice is saved as a draft. Confirm delivery separately to update stock and record payment.": "Накладная сохранена как черновик. Для изменения остатков и учёта оплаты отдельно подтвердите приёмку.",
+  "Compare the invoice with the uploaded file.": "Сверьте накладную с загруженным файлом."
 }

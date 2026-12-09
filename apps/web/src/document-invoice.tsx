@@ -73,11 +73,6 @@ function InvoiceForm({
           {t('Document currency')}: {record.edited.currency}
         </p>
       )}
-      {record.validation.warnings.map((warning, index) => (
-        <p className="notice" key={index}>
-          {warning}
-        </p>
-      ))}
       {preview.tooManyRows ? (
         <p className="notice">
           {t(

@@ -96,6 +96,10 @@ test('creates an invoice from an editable table in AI chat without inventing mis
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+  record.validation.warnings.push(
+    'Quantity × price differs from printed amount in table row 1.',
+    'The printed total could not be read as a number.',
+  );
   await page.route('**/api/documents/' + docId, (route) => route.fulfill({ json: record }));
   await page.route('**/api/documents/scan', (route) => route.fulfill({ json: record }));
   await page.route('**/api/ai/**', (route) => {
@@ -120,6 +124,10 @@ test('creates an invoice from an editable table in AI chat without inventing mis
   const editor = page.getByRole('region', { name: 'Editable invoice' });
   // A named section has an implicit region role.
   await expect(editor).toBeVisible();
+  await expect(editor.getByText('Quantity × price differs', { exact: false })).toHaveCount(0);
+  await expect(
+    editor.getByText('The printed total could not be read as a number.', { exact: true }),
+  ).toHaveCount(0);
   await expect(editor.getByLabel('Supplier reference')).toHaveValue('INV-READ');
   await expect(editor.getByLabel('Document date (optional)')).toHaveValue('');
   await expect(editor.getByLabel('Expected delivery')).toHaveValue('2026-12-12');
