@@ -54,6 +54,17 @@ export class AuthService {
     if (result.rows[0].count > 20)
       throw new HttpException('Too many attempts. Try again in ten minutes.', 429);
   }
+  // Attempts are counted before the password check, so simultaneous guesses cannot slip past
+  // the limit. A correct password gives its attempt back: staff in one shop share an address.
+  async verifiedLogin(ip: string, input: unknown) {
+    await this.limit(ip);
+    const user = await this.login(input);
+    await this.database.pool.query(
+      'UPDATE auth_attempts SET count=count-1 WHERE key=$1 AND count>0',
+      [hash(ip)],
+    );
+    return user;
+  }
   async setup(input: unknown) {
     return this.createOwner(parse(setupSchema, input), true);
   }
@@ -361,7 +372,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.auth.limit(req.ip ?? 'local');
+    const user = await this.auth.verifiedLogin(req.ip ?? 'local', body);
     const input = parse(
       z.object({
         environment: z
@@ -370,15 +381,14 @@ export class AuthController {
       }),
       body,
     );
-    return this.auth.issue(await this.auth.login(body), req, res, input.environment);
+    return this.auth.issue(user, req, res, input.environment);
   }
   @Post('reclaim-device') @HttpCode(200) async reclaimDevice(
     @Body() body: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.auth.limit(req.ip ?? 'local');
-    const user = await this.auth.login(body);
+    const user = await this.auth.verifiedLogin(req.ip ?? 'local', body);
     const registerToken = cookie(req, 'eliza_register');
     const managementToken = cookie(req, 'eliza_device');
     let deviceToken = registerToken || managementToken;
