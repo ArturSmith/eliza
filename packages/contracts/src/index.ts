@@ -457,6 +457,8 @@ export type Shift = {
   cashierId: string;
 };
 export type PosProduct = {
+  /** Version of the photo; empty when there is none. */
+  photo?: string;
   brand?: string;
   volume?: string;
   source?: ProductInput['source'];

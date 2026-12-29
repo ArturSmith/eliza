@@ -13,13 +13,14 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
+  Res,
   UseGuards,
   BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import {
@@ -40,6 +41,7 @@ import { AccessGuard, type AuthRequest, Require, parse, hash } from './security.
 import { AuthModule } from './auth.js';
 import { Database } from './database.js';
 import { consumeBatches } from './stock-batches.js';
+import { photoVersionSql, productPhotoFile } from './product-photo.js';
 import { resolvePrice } from './pricing-engine.js';
 async function requestLock(client: PoolClient, storeId: string, id: string) {
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [storeId + id]);
@@ -62,7 +64,9 @@ async function openShift(client: PoolClient, actor: Operator, id?: string) {
     throw new ConflictException('Start your shift before using this register.');
   return shift;
 }
-const posCatalogSql = `SELECT p.id,p.image,p.source,p.name,p.brand,p.volume,p.sku,p.category,p.category_id AS "categoryId",p.unit,p.price::text,p.regular_price::text AS "regularPrice",p.price_kind AS "priceKind",p.base_product_id AS "baseProductId",p.tax_rate::text AS "taxRate",
+const posCatalog = (
+  image: string,
+) => `SELECT p.id,${image}p.source,p.name,p.brand,p.volume,p.sku,p.category,p.category_id AS "categoryId",p.unit,p.price::text,p.regular_price::text AS "regularPrice",p.price_kind AS "priceKind",p.base_product_id AS "baseProductId",p.tax_rate::text AS "taxRate",
           COALESCE((SELECT sum(sb.quantity - COALESCE((SELECT count(*) FROM markdown_units u JOIN markdowns m ON m.id=u.markdown_id
              WHERE u.store_id=sb.store_id AND u.batch_id=sb.id AND u.status='AVAILABLE'
                AND m.cancelled_at IS NULL AND (m.valid_until IS NULL OR m.valid_until>now())),0)) FROM stock_batches sb
@@ -70,6 +74,20 @@ const posCatalogSql = `SELECT p.id,p.image,p.source,p.name,p.brand,p.volume,p.sk
               AND (sb.expiry_date IS NULL OR sb.expiry_date>(now() AT TIME ZONE
                 (SELECT timezone FROM stores WHERE id=p.store_id))::date)),0)::numeric(15,3)::text AS stock,
           COALESCE(p.plu,'') AS plu,COALESCE((SELECT jsonb_agg(b.value ORDER BY b.value) FROM barcodes b WHERE b.product_id=p.id AND b.store_id=p.store_id),'[]'::jsonb) AS barcodes FROM products p WHERE p.store_id=$1 AND p.active AND p.price IS NOT NULL`;
+const posCatalogSql = posCatalog('p.image,');
+const posCatalogWithoutPhotos = posCatalog('');
+/** Hashes the photos of the rows being shown only, not of the whole catalog. */
+async function addPhotoVersions(client: PoolClient, storeId: string, rows: any[]) {
+  const versions = new Map(
+    (
+      await client.query(
+        `SELECT id,${photoVersionSql('image')} AS photo FROM products WHERE store_id=$1 AND id=ANY($2::uuid[])`,
+        [storeId, rows.map((row) => row.id)],
+      )
+    ).rows.map((row) => [row.id, row.photo]),
+  );
+  return rows.map((row) => ({ ...row, photo: versions.get(row.id) ?? '' }));
+}
 async function pricedCatalogRow(
   client: PoolClient,
   storeId: string,
@@ -103,12 +121,15 @@ const catalogFilters = z.object({
   search: z.string().max(200).default(''),
   favorites: z.enum(['true', 'false']).default('false'),
   popular: z.enum(['true', 'false']).default('false'),
+  // Checkout pages opened before this option existed still receive the photos themselves.
+  photos: z.enum(['ref']).optional(),
 });
 @Controller('pos')
 export class CheckoutController {
   constructor(
     private operations: Operations,
     private registers: RegisterService,
+    private database: Database,
   ) {}
   @Get('onboarding') onboarding(@Req() req: Request) {
     return this.operations.transaction(async (client) =>
@@ -214,8 +235,11 @@ export class CheckoutController {
   }
   @Get('catalog') catalog(@Req() req: Request, @Query() input: unknown) {
     const filters = parse(catalogFilters, input);
+    const source = filters.photos ? posCatalogWithoutPhotos : posCatalogSql;
     return this.operations.transaction(async (client) => {
       const actor = await this.registers.operator(client, req);
+      const shown = async (rows: any[]) =>
+        filters.photos ? addPhotoVersions(client, actor.storeId, rows) : rows;
       if (filters.search) {
         const unit = (
           await client.query(
@@ -225,7 +249,7 @@ export class CheckoutController {
         ).rows[0];
         if (unit) {
           const product = (
-            await client.query(`SELECT * FROM (${posCatalogSql}) p WHERE p.id=$2`, [
+            await client.query(`SELECT * FROM (${source}) p WHERE p.id=$2`, [
               actor.storeId,
               unit.product_id,
             ])
@@ -235,7 +259,9 @@ export class CheckoutController {
             return {
               total: 1,
               categories: [product.category],
-              products: [await pricedCatalogRow(client, actor.storeId, product, unit.id)],
+              products: await shown([
+                await pricedCatalogRow(client, actor.storeId, product, unit.id),
+              ]),
               page: 1,
               pageSize: 20,
             };
@@ -249,7 +275,7 @@ export class CheckoutController {
         SELECT p.*, EXISTS(SELECT 1 FROM pos_product_favorites f WHERE f.store_id=$1 AND f.employee_id=$2 AND f.product_id=p.id) AS favorite,
         CASE WHEN $6::boolean THEN COALESCE((SELECT sum(i.quantity) FROM sale_items i JOIN sales s ON s.id=i.sale_id AND s.store_id=i.store_id
           WHERE i.store_id=$1 AND i.product_id=p.id AND s.created_at>=now()-interval '30 days'),0) ELSE 0 END AS popularity
-        FROM (${posCatalogSql}) p WHERE p.stock::numeric>0
+        FROM (${source}) p WHERE p.stock::numeric>0
           AND (p."baseProductId" IS NULL OR $5<>'' )
       ), filtered AS (
         SELECT * FROM available WHERE ($3='' OR category=$3) AND (NOT $4::boolean OR favorite)
@@ -273,13 +299,25 @@ export class CheckoutController {
       const data = result.rows[0];
       return {
         ...data,
-        products: await Promise.all(
-          data.products.map((row: any) => pricedCatalogRow(client, actor.storeId, row)),
+        products: await shown(
+          await Promise.all(
+            data.products.map((row: any) => pricedCatalogRow(client, actor.storeId, row)),
+          ),
         ),
         page: filters.page,
         pageSize: 20,
       };
     });
+  }
+  @Get('products/:id/photo') async photo(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query('v') version?: string,
+  ) {
+    const { pool } = this.database;
+    const actor = await this.registers.operator(pool, req, false);
+    return productPhotoFile(pool, res, actor.storeId, id, version);
   }
   @Post('products/:id/favorite') favorite(
     @Req() req: Request,

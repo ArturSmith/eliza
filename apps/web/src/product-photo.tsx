@@ -6,6 +6,8 @@ type Props = {
   /** A list row refers to its photo; a product that was just created still carries it. */
   product?: { id: string; photo?: string; image?: string };
   fallback: ReactNode;
+  /** Checkout signs in with a PIN, so it asks at its own address. */
+  source?: '/products' | '/pos/products';
 };
 
 /**
@@ -13,15 +15,15 @@ type Props = {
  * It is requested like any other data, not with a plain image address, because
  * the server may require the device location that only those requests carry.
  */
-export function ProductPhoto({ product, fallback }: Props) {
+export function ProductPhoto({ product, fallback, source = '/products' }: Props) {
   const placeholder = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
-  const [source, setSource] = useState('');
+  const [url, setUrl] = useState('');
   const id = product?.id;
   const version = product?.photo;
   const file = useQuery({
-    queryKey: ['product-photo', id, version],
-    queryFn: async () => (await apiResponse(`/products/${id}/photo?v=${version}`)).blob(),
+    queryKey: ['product-photo', source, id, version],
+    queryFn: async () => (await apiResponse(`${source}/${id}/photo?v=${version}`)).blob(),
     enabled: near && !!version,
     // This version of the photo never changes, so a general refresh skips it.
     staleTime: 'static',
@@ -40,14 +42,14 @@ export function ProductPhoto({ product, fallback }: Props) {
   }, [near, version]);
   useEffect(() => {
     if (!file) {
-      setSource('');
+      setUrl('');
       return;
     }
-    const url = URL.createObjectURL(file);
-    setSource(url);
-    return () => URL.revokeObjectURL(url);
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
   }, [file]);
-  const shown = version ? source : product?.image;
+  const shown = version ? url : product?.image;
   if (shown) return <img src={shown} alt="" />;
   return version ? (
     <span ref={placeholder} className="product-photo-placeholder">

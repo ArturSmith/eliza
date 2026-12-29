@@ -26,6 +26,11 @@ class Client {
     }
     return { status: res.status, body: await res.json() };
   }
+  file(path: string) {
+    return fetch(url + '/api' + path, {
+      headers: { Cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ') },
+    });
+  }
 }
 const manager = new Client(),
   register = new Client(),
@@ -190,6 +195,78 @@ describe.sequential('checkout catalog filters', () => {
     expect((await register.request('/pos/catalog?page=3')).body.products).toEqual([]);
     for (const p of first.body.products) expect(p).not.toHaveProperty('cost');
     expect((await register.request('/pos/catalog?page=0')).status).toBe(400);
+  });
+  it('refers to photos instead of repeating them, and serves each one separately', async () => {
+    const photo = 'data:image/jpeg;base64,/9j/AA==',
+      changed = 'data:image/jpeg;base64,/9j/BB==';
+    const save = (image: string) =>
+      db.pool.query('UPDATE products SET image=$2,images=$3::jsonb WHERE id=$1', [
+        items[0].id,
+        image,
+        JSON.stringify([image]),
+      ]);
+    await save(photo);
+    const full = (await register.request('/pos/catalog')).body;
+    const light = (await register.request('/pos/catalog?photos=ref')).body;
+    // Checkout pages opened before this option existed still receive the photo itself.
+    expect(full.products[0].image).toBe(photo);
+    expect({
+      ...light,
+      products: light.products.map(({ photo: _photo, ...rest }: any) => rest),
+    }).toEqual({
+      ...full,
+      products: full.products.map(({ image: _image, ...rest }: any) => rest),
+    });
+    const version = light.products[0].photo;
+    expect(version).toMatch(/^[0-9a-f]{12}$/);
+    expect(light.products[1].photo).toBe('');
+
+    const path = `/pos/products/${items[0].id}/photo`;
+    const file = await register.file(`${path}?v=${version}`);
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-type')).toBe('image/jpeg');
+    expect(file.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(Buffer.from(await file.arrayBuffer()).toString('base64')).toBe('/9j/AA==');
+
+    await save(changed);
+    const next = (await register.request('/pos/catalog?photos=ref')).body.products[0].photo;
+    expect(next).not.toBe(version);
+    expect((await register.file(`${path}?v=${version}`)).headers.get('cache-control')).toBe(
+      'no-store',
+    );
+    expect((await register.file(`/pos/products/${items[1].id}/photo`)).status).toBe(404);
+    // A management sign-in or an unknown browser is not a register.
+    expect((await manager.file(path)).status).toBe(403);
+    expect((await new Client().file(path)).status).toBe(401);
+    const locked = new Client();
+    locked.cookies = new Map(register.cookies);
+    locked.cookies.delete('eliza_pos_session');
+    expect((await locked.file(path)).status).toBe(401);
+    const foreign = (
+      await db.pool.query(
+        `WITH other AS (INSERT INTO stores(organization_id,name,currency,timezone)
+           SELECT organization_id,'Other','NOK','Europe/Oslo' FROM stores LIMIT 1 RETURNING id)
+         INSERT INTO products(store_id,name,sku,category,unit,price,min_stock,image)
+         SELECT id,'Foreign','F','X','piece',1,0,$1 FROM other RETURNING id`,
+        [photo],
+      )
+    ).rows[0].id;
+    expect((await register.file(`/pos/products/${foreign}/photo`)).status).toBe(404);
+  });
+  it('serves photos while the register is busy with a sale', async () => {
+    const sale = await db.pool.connect();
+    try {
+      await sale.query('BEGIN');
+      await sale.query('SELECT id FROM devices FOR UPDATE');
+      const file = await Promise.race([
+        register.file(`/pos/products/${items[0].id}/photo`),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+      ]);
+      expect(file?.status).toBe(200);
+    } finally {
+      await sale.query('ROLLBACK');
+      sale.release();
+    }
   });
   it('combines category, search, and persistent favorites without crossing employees', async () => {
     expect(

@@ -61,10 +61,12 @@ export class RegisterService {
     private database: Database,
     private operations: Operations,
   ) {}
-  async device(client: PoolClient, req: Request) {
+  /** Reads that change nothing pass `lock` as false, so they never wait for a sale. */
+  async device(client: Pick<PoolClient, 'query'>, req: Request, lock = true) {
     const row = (
       await client.query(
-        'SELECT * FROM devices WHERE token_hash=$1 OR token_hash=$2 ORDER BY CASE WHEN token_hash=$1 THEN 0 ELSE 1 END LIMIT 1 FOR UPDATE',
+        'SELECT * FROM devices WHERE token_hash=$1 OR token_hash=$2 ORDER BY CASE WHEN token_hash=$1 THEN 0 ELSE 1 END LIMIT 1' +
+          (lock ? ' FOR UPDATE' : ''),
         [hash(cookie(req, 'eliza_register')), hash(cookie(req, 'eliza_device'))],
       )
     ).rows[0];
@@ -74,11 +76,11 @@ export class RegisterService {
     if (!row.active) throw new ForbiddenException('This register is blocked. Contact the owner.');
     return row;
   }
-  async operator(client: PoolClient, req: Request): Promise<Operator> {
-    const device = await this.device(client, req);
+  async operator(client: Pick<PoolClient, 'query'>, req: Request, lock = true): Promise<Operator> {
+    const device = await this.device(client, req, lock);
     const row = (
       await client.query(
-        `SELECT e.id,e.name,e.employee_code,(SELECT COALESCE(jsonb_agg(DISTINCT p.value),\'[]\'::jsonb) FROM employee_roles er JOIN roles rr ON rr.id=er.role_id AND rr.store_id=er.store_id CROSS JOIN LATERAL jsonb_array_elements_text(rr.permissions) p(value) WHERE er.employee_id=e.id AND er.store_id=e.store_id) AS permissions,s.name AS store_name,s.currency,s.timezone FROM pos_sessions ps JOIN employees e ON e.id=ps.employee_id JOIN roles r ON r.id=e.role_id AND r.store_id=e.store_id JOIN stores s ON s.id=e.store_id WHERE ps.token_hash=$1 AND ps.device_id=$2 AND ps.expires_at>now() AND e.active AND e.store_id=$3 FOR SHARE OF e,r`,
+        `SELECT e.id,e.name,e.employee_code,(SELECT COALESCE(jsonb_agg(DISTINCT p.value),\'[]\'::jsonb) FROM employee_roles er JOIN roles rr ON rr.id=er.role_id AND rr.store_id=er.store_id CROSS JOIN LATERAL jsonb_array_elements_text(rr.permissions) p(value) WHERE er.employee_id=e.id AND er.store_id=e.store_id) AS permissions,s.name AS store_name,s.currency,s.timezone FROM pos_sessions ps JOIN employees e ON e.id=ps.employee_id JOIN roles r ON r.id=e.role_id AND r.store_id=e.store_id JOIN stores s ON s.id=e.store_id WHERE ps.token_hash=$1 AND ps.device_id=$2 AND ps.expires_at>now() AND e.active AND e.store_id=$3 ${lock ? 'FOR SHARE OF e,r' : ''}`,
         [hash(cookie(req, 'eliza_pos_session')), device.id, device.store_id],
       )
     ).rows[0];

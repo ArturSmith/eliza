@@ -1,4 +1,5 @@
 import { normalizeProductGallery } from './product-gallery.js';
+import { photoVersionSql, productPhotoFile } from './product-photo.js';
 import {
   Body,
   Controller,
@@ -12,7 +13,6 @@ import {
   Query,
   Req,
   Res,
-  StreamableFile,
   UseGuards,
   NotFoundException,
   BadRequestException,
@@ -28,10 +28,11 @@ import { AccessGuard, type AuthRequest, parse, Require } from './security.js';
 import { AuthModule } from './auth.js';
 import { products, barcodes, audits } from './schema.js';
 import { lookupBarcode } from './barcode-lookup.js';
-/** Changes whenever the cover photo does; empty when there is none. */
-const photoVersion = sql<string>`CASE WHEN ${products.image}='' THEN '' ELSE left(md5(${products.image}),12) END`;
 const { image: _image, images: _images, ...plainColumns } = getTableColumns(products);
-const listColumns = { ...plainColumns, photo: photoVersion };
+const listColumns = {
+  ...plainColumns,
+  photo: sql<string>`${sql.raw(photoVersionSql('products.image'))}`,
+};
 @Controller('products')
 @UseGuards(AccessGuard)
 export class CatalogController {
@@ -115,16 +116,7 @@ export class CatalogController {
     @Res({ passthrough: true }) res: Response,
     @Query('v') version?: string,
   ) {
-    const [row] = await this.database.db
-      .select({ image: products.image, version: photoVersion })
-      .from(products)
-      .where(and(eq(products.id, id), eq(products.storeId, req.context.store.id)));
-    if (!row?.image) throw new NotFoundException('Product photo not found.');
-    if (version === row.version)
-      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
-    return new StreamableFile(Buffer.from(row.image.slice(row.image.indexOf(',') + 1), 'base64'), {
-      type: 'image/jpeg',
-    });
+    return productPhotoFile(this.database.pool, res, req.context.store.id, id, version);
   }
   /** The store's own products, without the discounted copies made from them. */
   private ownProducts(req: AuthRequest) {

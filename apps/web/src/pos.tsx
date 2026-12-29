@@ -55,6 +55,7 @@ import {
   type Receipt,
   type Shift,
 } from '@eliza/contracts';
+import { ProductPhoto } from './product-photo';
 import { api, ApiError, productCatalogUpdateKey, queryClient } from './api';
 import { ErrorMessage, Field } from './forms';
 import { Button } from './components/ui/button';
@@ -524,6 +525,7 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
             favorites: String(favorites),
             popular: String(popular),
             page: String(page),
+            photos: 'ref',
           }),
       ),
     staleTime: 0,
@@ -750,7 +752,7 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
             ),
           }
         : (() => {
-            const { image: _image, source: _source, ...cartProduct } = product;
+            const { image: _image, photo: _photo, source: _source, ...cartProduct } = product;
             return {
               ...current,
               lines: [...current.lines, { product: cartProduct, quantity: amount }],
@@ -1134,11 +1136,11 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
                     disabled={frozen || noShift || Number(p.stock) <= 0}
                   >
                     <span className={`product-icon color-${p.category.length % 4}`}>
-                      {p.image ? (
-                        <img src={p.image} alt={t('')} loading="lazy" />
-                      ) : (
-                        <Package size={25} />
-                      )}
+                      <ProductPhoto
+                        product={p}
+                        source="/pos/products"
+                        fallback={<Package size={25} />}
+                      />
                     </span>
                     <small>{p.category}</small>
                     <strong>{productDisplayName(p)}</strong>
@@ -1197,6 +1199,7 @@ function RegisterWorkspace({ context }: { context: PosContext }) {
               <span>
                 {t('Page {page} of {pages}', {
                   page: String(page),
+                  photos: 'ref',
                   pages: String(Math.ceil(catalog.data.total / 20)),
                 })}
               </span>
