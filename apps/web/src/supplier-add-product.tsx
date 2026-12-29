@@ -1,9 +1,10 @@
+import { ProductPhoto } from './product-photo';
 import { productDisplayName } from '@eliza/contracts';
 import { useId, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Package, Plus } from 'lucide-react';
 import type { Product, Supplier } from '@eliza/contracts';
-import { api, refresh, useSession } from './api';
+import { api, productList, refresh, useSession } from './api';
 import { Button } from './components/ui/button';
 import { CameraBarcodeScanner } from './camera-barcode-scanner';
 import { ErrorMessage, ProductForm } from './forms';
@@ -27,7 +28,7 @@ export function SupplierAddProduct({
   const [creating, setCreating] = useState(false);
   const products = useQuery({
     queryKey: ['products'],
-    queryFn: () => api<Product[]>('/products'),
+    queryFn: productList,
     enabled: canRead,
     staleTime: 0,
   });
@@ -37,7 +38,7 @@ export function SupplierAddProduct({
     staleTime: 0,
   });
   const link = useMutation({
-    mutationFn: (product: Product) =>
+    mutationFn: (product: Pick<Product, 'id'>) =>
       api(`/suppliers/${supplier.id}/products`, {
         requestId: crypto.randomUUID(),
         productId: product.id,
@@ -172,11 +173,10 @@ export function SupplierAddProduct({
                 aria-label={t('Add {product} to supplier', { product: product.name })}
               >
                 <span className="supplier-product-search-photo">
-                  {product.image ? (
-                    <img src={product.image} alt="" />
-                  ) : (
-                    <Package size={25} aria-hidden="true" />
-                  )}
+                  <ProductPhoto
+                    product={product}
+                    fallback={<Package size={25} aria-hidden="true" />}
+                  />
                 </span>
                 <span className="supplier-product-search-info">
                   <strong>{productDisplayName(product)}</strong>

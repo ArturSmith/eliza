@@ -4,7 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import JsBarcode from 'jsbarcode';
 import { ChevronDown } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { type Product } from '@eliza/contracts';
+import { type ProductSummary } from '@eliza/contracts';
 import { api, refresh } from './api';
 import { Button } from './components/ui/button';
 import { t, translateError, useLanguage } from './i18n';
@@ -74,7 +74,7 @@ export function PriceActions({
   embedded = false,
   onBusyChange,
 }: {
-  product: Product;
+  product: ProductSummary;
   currency?: string;
   regularPriceChanged?: boolean;
   embedded?: boolean;

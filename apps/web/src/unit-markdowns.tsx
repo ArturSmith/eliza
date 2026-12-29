@@ -1,7 +1,7 @@
 import { productDisplayName } from '@eliza/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import type { Product } from '@eliza/contracts';
+import type { ProductSummary } from '@eliza/contracts';
 import { t, useLanguage } from './i18n';
 import { PriceActions } from './price-actions';
 import { ErrorMessage } from './forms';
@@ -13,7 +13,7 @@ export function UnitMarkdowns({
   loading,
   error,
 }: {
-  products: Product[];
+  products: ProductSummary[];
   currency: string;
   loading: boolean;
   error: unknown;
@@ -45,7 +45,7 @@ export function UnitMarkdowns({
       setOpen(true);
     }
   }
-  function choose(product: Product) {
+  function choose(product: ProductSummary) {
     // The only path to selection: explicit option click or keyboard confirmation.
     setSelectedId(product.id);
     setSearch('');

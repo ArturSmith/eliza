@@ -43,7 +43,7 @@ import {
   AlertTriangle,
   Menu,
 } from 'lucide-react';
-import type { Product, Permission, Device, Session, Movement } from '@eliza/contracts';
+import type { ProductSummary, Permission, Device, Session, Movement } from '@eliza/contracts';
 import { toScaled } from '@eliza/contracts';
 import {
   api,
@@ -479,7 +479,7 @@ export function ProductsPage() {
   const [stockFilter, setStockFilter] = useState('all');
   const [activityFilter, setActivityFilter] = useState('all');
   const [sort, setSort] = useState('newest');
-  const [barcodeFor, setBarcodeFor] = useState<Product | null>(null);
+  const [barcodeFor, setBarcodeFor] = useState<ProductSummary | null>(null);
   const rows = (query.data ?? [])
     .filter((p) => {
       const stock = toScaled(p.stock, 3);

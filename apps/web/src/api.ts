@@ -1,7 +1,15 @@
 import { getDevicePosition, recentDevicePosition } from './device-position';
 import type { DocumentErrorDetails } from '@eliza/contracts';
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import type { Session, Product, Movement, AuditEvent, Device, Employee } from '@eliza/contracts';
+import type {
+  Session,
+  Product,
+  ProductSummary,
+  Movement,
+  AuditEvent,
+  Device,
+  Employee,
+} from '@eliza/contracts';
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -96,8 +104,19 @@ export async function api<T>(
 
 export const useSession = () =>
   useQuery({ queryKey: ['session'], queryFn: () => api<Session>('/auth/session') });
-export const useProducts = () =>
-  useQuery({ queryKey: ['products'], queryFn: () => api<Product[]>('/products') });
+export const productList = () => api<ProductSummary[]>('/products?photos=ref');
+export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: productList });
+/** One product with all its photos. Null when this store has no such product. */
+export const useProduct = (id?: string) =>
+  useQuery({
+    queryKey: ['products', id],
+    enabled: !!id,
+    queryFn: () =>
+      api<Product>('/products/' + encodeURIComponent(id!)).catch((error: unknown) => {
+        if (error instanceof ApiError && [400, 404].includes(error.status)) return null;
+        throw error;
+      }),
+  });
 export const useMovements = () =>
   useQuery({ queryKey: ['movements'], queryFn: () => api<Movement[]>('/inventory/movements') });
 export const useAudit = () =>

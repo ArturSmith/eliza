@@ -102,7 +102,7 @@ test('supplier product search reuses the catalog and creates missing products al
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(search).toHaveValue('Missing cheese');
   // A failed catalog request must not be mistaken for "no matches".
-  await page.route('**/api/products', (route) =>
+  await page.route('**/api/products?*', (route) =>
     route.fulfill({ status: 503, json: { message: 'Catalog unavailable' } }),
   );
   await page.reload();

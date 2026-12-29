@@ -305,7 +305,17 @@ export async function createApp() {
     const root = fileURLToPath(new URL('../../web/dist/', import.meta.url));
     if (!existsSync(root + 'index.html'))
       throw new Error('Build the web application before startup.');
-    app.useStaticAssets(root, { index: false, fallthrough: true });
+    app.useStaticAssets(root, {
+      index: false,
+      fallthrough: true,
+      // Vite puts a content hash in these file names, so a changed file always has
+      // a new address. Everything else keeps the no-store set above, which is what
+      // makes a new release appear on the next page load.
+      setHeaders: (res: Response, path: string) => {
+        if (path.startsWith(root + 'assets/'))
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    });
     app.use((req: Request, res: Response, next: NextFunction) => {
       if (
         !['GET', 'HEAD'].includes(req.method) ||

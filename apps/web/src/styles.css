@@ -2424,6 +2424,12 @@ select {
   white-space: nowrap;
 }
 /* Product photos retain their proportions in catalog and checkout tiles. */
+.product-photo-placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
 .product-icon img {
   width: 100%;
   height: 100%;

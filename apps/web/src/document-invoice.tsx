@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { Product, Supplier } from '@eliza/contracts';
+import type { ProductSummary, Supplier } from '@eliza/contracts';
 import { documentPurchasePreview } from './document-purchase-preview';
 import { documentInvoiceData } from './document-invoice-data';
 import { api, useProducts } from './api';
@@ -34,7 +34,7 @@ function InvoiceForm({
   suppliers,
 }: {
   record: DocumentRecord;
-  products: Product[];
+  products: ProductSummary[];
   suppliers: Supplier[];
 }) {
   // Query invalidation must not replace edits already made in the chat.

@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { createApp } from '../apps/api/dist/app.js';
 import { Database } from '../apps/api/dist/database.js';
 import { validateProduction } from '../apps/api/dist/production.js';
@@ -46,6 +47,19 @@ it('serves SPA deep links while preserving API errors and health', async () => {
   expect(missing.status).toBe(404);
   expect(missing.headers.get('content-type')).toContain('application/json');
   expect((await fetch(urls[0] + '/api/health')).status).toBe(200);
+});
+it('lets browsers keep versioned app files, and nothing else', async () => {
+  const files = readdirSync('apps/web/dist/assets');
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    const asset = await fetch(urls[0] + '/assets/' + file);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  }
+  // These keep their address when they change, so an old copy must never be reused.
+  for (const path of ['/', '/products', '/brand-mark.svg', '/api/health', '/assets/old-build.js'])
+    expect((await fetch(urls[0] + path)).headers.get('cache-control'), path).toBe('no-store');
+  expect((await fetch(urls[0] + '/assets/old-build.js')).status).toBe(404);
 });
 it('protects setup and uses secure production cookies', async () => {
   const body = JSON.stringify({

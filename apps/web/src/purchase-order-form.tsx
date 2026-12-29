@@ -1,8 +1,9 @@
+import { ProductPhoto } from './product-photo';
 import { productDisplayName } from '@eliza/contracts';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Package, Plus, Trash2, WandSparkles } from 'lucide-react';
-import { purchaseDraftSchema, type Product, type Supplier } from '@eliza/contracts';
+import { purchaseDraftSchema, type ProductSummary, type Supplier } from '@eliza/contracts';
 import { api, ApiError, refresh, useProducts, useSession } from './api';
 import { Button } from './components/ui/button';
 import { CameraBarcodeScanner } from './camera-barcode-scanner';
@@ -41,7 +42,7 @@ export function PurchaseOrderForm({ done, order, fixedSupplierId, onCancel }: Or
   );
   const [error, setError] = useState<unknown>();
   const [addingProduct, setAddingProduct] = useState<number | null>(null);
-  const [createdProducts, setCreatedProducts] = useState<Product[]>([]);
+  const [createdProducts, setCreatedProducts] = useState<ProductSummary[]>([]);
   const catalog = [
     ...(products.data ?? []),
     ...createdProducts.filter((p) => !products.data?.some((item) => item.id === p.id)),
@@ -208,11 +209,10 @@ export function PurchaseOrderForm({ done, order, fixedSupplierId, onCancel }: Or
               >
                 <div className="quantity-order-product">
                   <div className="quantity-order-photo">
-                    {product?.image ? (
-                      <img src={product.image} alt="" />
-                    ) : (
-                      <Package size={28} aria-hidden="true" />
-                    )}
+                    <ProductPhoto
+                      product={product}
+                      fallback={<Package size={28} aria-hidden="true" />}
+                    />
                   </div>
                   <div className="quantity-order-product-info">
                     <SearchSelect
