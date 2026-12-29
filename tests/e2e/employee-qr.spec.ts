@@ -39,6 +39,18 @@ test('manager issues a printable QR and employee unlocks checkout with it', asyn
   await qrDialog.getByRole('button', { name: 'Print employee QR' }).click();
   expect(await page.evaluate(() => (window as any).__printed)).toBe(true);
   await qrDialog.getByRole('button', { name: 'Close dialog' }).click();
+  await page
+    .getByRole('row', { name: /QR Cashier/ })
+    .getByRole('button', { name: 'Lost QR' })
+    .click();
+  const lostDialog = page.getByRole('dialog', { name: 'Replace or cancel QR: QR Cashier' });
+  const replaced = page.waitForResponse((response) => response.url().endsWith('/qr'));
+  await lostDialog.getByRole('button', { name: 'Replace with a new QR' }).click();
+  const newCredential = (await (await replaced).json()).qrCredential as string;
+  expect(newCredential).not.toBe(qrCredential);
+  await expect(lostDialog).not.toBeVisible();
+  await expect(qrDialog.locator('.employee-qr-print svg')).toBeVisible();
+  await qrDialog.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('button', { name: 'Edit QR Cashier', exact: true }).click();
   const profile = page.getByRole('dialog', { name: 'Edit employee', exact: true });
   await expect(profile.getByLabel('First name', { exact: true })).toHaveValue('QR');
@@ -58,5 +70,8 @@ test('manager issues a printable QR and employee unlocks checkout with it', asyn
   await expect(page.getByRole('heading', { name: 'Ready for your shift?' })).toBeVisible();
   await page.getByLabel('Employee QR code').fill(qrCredential);
   await page.getByRole('button', { name: 'Unlock with QR' }).click();
-  await expect(page.getByRole('heading', { name: 'Checkout', exact: true })).toBeVisible();
+  await expect(page.getByText('incorrect')).toBeVisible();
+  await page.getByLabel('Employee QR code').fill(newCredential);
+  await page.getByRole('button', { name: 'Unlock with QR' }).click();
+  await expect(page.getByRole('button', { name: 'Start shift' }).first()).toBeVisible();
 });
