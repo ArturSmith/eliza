@@ -40,11 +40,21 @@ export function TeamManagementPage() {
         });
     },
   });
+  const [lostQr, setLostQr] = useState<Employee | null>(null);
   const issueQr = useMutation({
-    mutationFn: (person: Employee) => api<{ qrCredential: string }>(`/team/${person.id}/qr`, {}),
+    mutationFn: (person: Employee) =>
+      api<{ qrCredential: string }>(`/team/${person.id}/qr`, { replace: person.hasQr }),
     onSuccess: (result, person) => {
       void refresh();
+      setLostQr(null);
       setIssuedQr({ name: person.name, credential: result.qrCredential });
+    },
+  });
+  const cancelQr = useMutation({
+    mutationFn: (person: Employee) => api(`/team/${person.id}/qr`, undefined, 'DELETE'),
+    onSuccess: () => {
+      void refresh();
+      setLostQr(null);
     },
   });
   function generateEmployeeCode() {
@@ -173,7 +183,18 @@ export function TeamManagementPage() {
                         <Pencil size={15} />
                         {t('Edit employee')}
                       </Button>
-                      {!e.hasQr && (
+                      {e.hasQr ? (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            issueQr.reset();
+                            cancelQr.reset();
+                            setLostQr(e);
+                          }}
+                        >
+                          {t('Lost QR')}
+                        </Button>
+                      ) : (
                         <Button
                           variant="ghost"
                           onClick={() => issueQr.mutate(e)}
@@ -364,7 +385,32 @@ export function TeamManagementPage() {
           </div>
         </form>
       </Dialog>
-      <ErrorMessage error={issueQr.error} />
+      <ErrorMessage error={lostQr ? null : issueQr.error} />
+      <Dialog
+        open={!!lostQr}
+        onOpenChange={(value) => !value && setLostQr(null)}
+        title={t('Replace or cancel QR: {name}', { name: lostQr?.name ?? '' })}
+        description={t(
+          'The current QR stops working at once, and any register unlocked by this employee is locked. Their PIN and open shift stay unchanged.',
+        )}
+      >
+        <ErrorMessage error={issueQr.error ?? cancelQr.error} />
+        <div className="form-actions">
+          <Button
+            variant="outline"
+            disabled={issueQr.isPending || cancelQr.isPending}
+            onClick={() => lostQr && cancelQr.mutate(lostQr)}
+          >
+            {t('Cancel QR only')}
+          </Button>
+          <Button
+            disabled={issueQr.isPending || cancelQr.isPending}
+            onClick={() => lostQr && issueQr.mutate(lostQr)}
+          >
+            {t('Replace with a new QR')}
+          </Button>
+        </div>
+      </Dialog>
       <Dialog
         open={!!issuedQr}
         onOpenChange={(value) => !value && setIssuedQr(null)}

@@ -15,6 +15,16 @@ export class Database implements OnModuleDestroy {
     max: 10,
     connectionTimeoutMillis: 10000,
   });
+  constructor() {
+    // PostgreSQL may close connections at any time (restart, failover, network).
+    // Without listeners Node.js treats that as fatal and ends the server. The pool
+    // discards the lost connection and opens a new one for the next query.
+    this.pool.on('connect', (client) => {
+      client.on('error', (error) => console.error('Database connection lost:', error.message));
+    });
+    // Idle connections are reported here as well; the listener above has logged them.
+    this.pool.on('error', () => {});
+  }
   readonly db = drizzle(this.pool, { schema });
   async onModuleDestroy() {
     await this.pool.end();

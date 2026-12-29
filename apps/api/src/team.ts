@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Module,
   Param,
@@ -12,6 +13,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { employeeSchema, employeeProfileSchema, pinSchema } from '@eliza/contracts';
 import { AuthModule } from './auth.js';
@@ -116,8 +118,10 @@ export class TeamController {
   }
   @Post(':id/qr') @Require('team.manage') async issueQr(
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: unknown,
     @Req() req: AuthRequest,
   ) {
+    const { replace } = parse(z.object({ replace: z.boolean().default(false) }), input ?? {});
     const { user, store, device } = req.context;
     const qrCredential = 'ELIZA-STAFF:' + token();
     return this.operations.transaction(async (client) => {
@@ -129,17 +133,50 @@ export class TeamController {
         'INSERT INTO employee_qr_credentials(employee_id,store_id,token_hash) VALUES($1,$2,$3) ON CONFLICT (employee_id) DO NOTHING RETURNING employee_id',
         [id, store.id, hash(qrCredential)],
       );
-      if (!issued.rowCount)
-        throw new BadRequestException('This employee already has a QR credential.');
+      if (!issued.rowCount) {
+        if (!replace) throw new BadRequestException('This employee already has a QR credential.');
+        await client.query(
+          'UPDATE employee_qr_credentials SET token_hash=$3,created_at=now() WHERE employee_id=$1 AND store_id=$2',
+          [id, store.id, hash(qrCredential)],
+        );
+        await this.endUnlockedSessions(client, id);
+      }
       await audit(
         client,
         { storeId: store.id, employeeId: user.id, deviceId: device.id },
-        'Employee QR issued',
+        issued.rowCount ? 'Employee QR issued' : 'Employee QR replaced',
         id,
         {},
       );
       return { qrCredential };
     });
+  }
+  @Delete(':id/qr') @Require('team.manage') async cancelQr(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: AuthRequest,
+  ) {
+    const { user, store, device } = req.context;
+    return this.operations.transaction(async (client) => {
+      const cancelled = await client.query(
+        'DELETE FROM employee_qr_credentials WHERE employee_id=$1 AND store_id=$2',
+        [id, store.id],
+      );
+      if (!cancelled.rowCount) throw new NotFoundException('This employee has no QR credential.');
+      await this.endUnlockedSessions(client, id);
+      await audit(
+        client,
+        { storeId: store.id, employeeId: user.id, deviceId: device.id },
+        'Employee QR cancelled',
+        id,
+        {},
+      );
+      return { ok: true };
+    });
+  }
+  // Whoever holds a lost badge may already have unlocked a till with it.
+  private async endUnlockedSessions(client: PoolClient, employeeId: string) {
+    await client.query('DELETE FROM pos_sessions WHERE employee_id=$1', [employeeId]);
+    await client.query('DELETE FROM price_tag_sessions WHERE employee_id=$1', [employeeId]);
   }
   @Patch(':id') @Require('team.manage') async update(
     @Param('id', ParseUUIDPipe) id: string,

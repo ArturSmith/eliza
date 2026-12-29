@@ -47,6 +47,11 @@ export class GrossProfitController {
       costOfGoodsSold: summary.cogs,
       grossProfit: summary.grossProfit,
       marginPercent: summary.grossMarginPercent,
+      estimated: summary.estimated && {
+        cogs: summary.estimated.cogs,
+        grossProfit: summary.estimated.grossProfit,
+        grossMarginPercent: summary.estimated.grossMarginPercent,
+      },
       missingCostRecords: String(
         summary.dataQuality.missingCostSaleItems + summary.dataQuality.missingCostRefundLines,
       ),
