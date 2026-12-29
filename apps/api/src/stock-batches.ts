@@ -18,6 +18,26 @@ export async function addUnknownStock(
   );
 }
 
+// A stock count proves that units exist, not what they cost. Estimate from the product's last
+// known cost so one found unit does not hide the profit of every sale around it. The cost is
+// marked as an estimate, so exact profit figures still exclude it.
+export async function addCountedSurplus(
+  c: PoolClient,
+  storeId: string,
+  productId: string,
+  quantity: string,
+) {
+  const last = (
+    await c.query(
+      `SELECT unit_cost::text AS cost FROM stock_batches
+       WHERE store_id=$1 AND product_id=$2 AND unit_cost IS NOT NULL
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
+      [storeId, productId],
+    )
+  ).rows[0];
+  await addUnknownStock(c, storeId, productId, quantity, last?.cost ?? null);
+}
+
 export async function consumeBatches(
   c: PoolClient,
   storeId: string,

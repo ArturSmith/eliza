@@ -788,4 +788,85 @@ describe.sequential('batch purchase costs', () => {
       ]);
     }
   });
+  it('estimates found stock from its last known cost instead of hiding gross profit', async () => {
+    const create = async (sku: string) =>
+      (
+        await manager.request('/products', {
+          name: sku,
+          sku,
+          category: 'Dairy',
+          unit: 'piece',
+          price: '10',
+          minStock: '0',
+          barcodes: [],
+        })
+      ).body.id;
+    const known = await create('FOUND-KNOWN');
+    const unknown = await create('FOUND-UNKNOWN');
+    for (const unitCost of ['3', '4'])
+      expect(
+        (
+          await manager.request('/inventory/adjustments', {
+            requestId: crypto.randomUUID(),
+            productId: known,
+            quantity: '1',
+            unitCost,
+            reason: 'other',
+            notes: 'Known cost',
+          })
+        ).status,
+      ).toBe(201);
+    let count = (
+      await manager.request('/stock-counts', {
+        requestId: crypto.randomUUID(),
+        name: 'Found stock',
+        productIds: [known, unknown],
+      })
+    ).body;
+    const step = async (path: string, body: Record<string, unknown>) => {
+      const response = await manager.request(`/stock-counts/${count.id}/${path}`, {
+        requestId: crypto.randomUUID(),
+        version: count.version,
+        ...body,
+      });
+      expect(response.status).toBe(201);
+      count = response.body;
+    };
+    await step('action', { action: 'start' });
+    await step('quantities', {
+      lines: [
+        { productId: known, quantity: '3' },
+        { productId: unknown, quantity: '1' },
+      ],
+    });
+    await step('action', { action: 'review' });
+    await step('finalize', {});
+    const batches = async (id: string) =>
+      (await manager.request(`/inventory/products/${id}/batches`)).body.batches.map((b: any) => [
+        b.unitCost,
+        b.costSource,
+      ]);
+    expect((await batches(known)).at(-1)).toEqual(['4.00', 'legacy_estimate']);
+    // With no earlier cost there is nothing to estimate from, so the cost stays unknown.
+    expect(await batches(unknown)).toEqual([[null, 'unknown']]);
+    const sold = await register.request(
+      '/pos/sales',
+      sale({
+        lines: [{ productId: known, quantity: '3', expectedPrice: '10', expectedTaxRate: '0' }],
+        payment: { method: 'cash', tendered: '30' },
+      }),
+    );
+    expect(sold.status).toBe(201);
+    const range = `from=${today()}&to=${today()}&productId=${known}`;
+    const report = (await manager.request(`/reports/gross-profit?${range}`)).body;
+    expect(report).toMatchObject({
+      netRevenue: '30.00',
+      grossProfit: null,
+      estimated: { cogs: '11.00', grossProfit: '19.00', grossMarginPercent: '63.33' },
+    });
+    expect((await manager.request(`/reports/financial-summary?${range}`)).body).toMatchObject({
+      grossProfit: null,
+      estimated: { grossProfit: '19.00' },
+    });
+  });
 });

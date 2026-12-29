@@ -14,6 +14,7 @@ type Profit = {
   costOfGoodsSold: string | null;
   grossProfit: string | null;
   marginPercent: string | null;
+  estimated: { cogs: string; grossProfit: string; grossMarginPercent: string | null } | null;
   missingCostRecords: string;
   currency: string;
 };
@@ -36,6 +37,11 @@ type FinancialSummary = {
   dataQuality: { missingCostSaleItems: number; missingCostRefundLines: number };
 };
 type Props = { from: string; to: string; productId?: string; shiftId?: string };
+
+const estimatedCostNote = () =>
+  t(
+    'Some costs are estimated, for example for units found in a stock count. Profit marked ≈ is approximate.',
+  );
 
 export function GrossProfit(props: Props) {
   const session = useSession().data!;
@@ -144,7 +150,11 @@ function FinancialProfit({ from, to, productId = '', shiftId = '' }: Props) {
             {(summary.dataQuality.missingCostSaleItems > 0 ||
               summary.dataQuality.missingCostRefundLines > 0) && (
               <p className="muted">
-                {t('Historical cost records are missing. Profit is unavailable for this range. ')}
+                {estimate
+                  ? estimatedCostNote()
+                  : t(
+                      'Historical cost records are missing. Profit is unavailable for this range. ',
+                    )}
               </p>
             )}
           </>
@@ -238,7 +248,11 @@ function LegacyGrossProfit({
           <>
             {p.missingCostRecords !== '0' && (
               <p role="alert">
-                {t('Historical cost records are missing. Profit is unavailable for this range. ')}
+                {p.estimated
+                  ? estimatedCostNote()
+                  : t(
+                      'Historical cost records are missing. Profit is unavailable for this range. ',
+                    )}
               </p>
             )}
             <div
@@ -254,20 +268,28 @@ function LegacyGrossProfit({
                 ['Net revenue', p.netRevenue],
                 ['Original goods cost', p.soldCost],
                 ['Restocked goods cost', p.restoredCost],
-                ['Cost of goods sold', p.costOfGoodsSold],
-                ['Gross profit', p.grossProfit],
-              ].map(([label, value]) => (
+                ['Cost of goods sold', p.costOfGoodsSold, p.estimated?.cogs],
+                ['Gross profit', p.grossProfit, p.estimated?.grossProfit],
+              ].map(([label, value, estimate]) => (
                 <div key={label} title={metricFormula(label ?? '')}>
                   <small>{t(label ?? '')}</small>
                   <strong style={{ display: 'block', fontSize: 20 }}>
-                    {value === null ? t('Unavailable') : formatMoney(value, p.currency)}
+                    {value != null
+                      ? formatMoney(value, p.currency)
+                      : estimate != null
+                        ? '≈' + formatMoney(estimate, p.currency)
+                        : t('Unavailable')}
                   </strong>
                 </div>
               ))}
               <div title={metricFormula('Gross margin')}>
                 <small>{t('Gross margin')}</small>
                 <strong style={{ display: 'block', fontSize: 20 }}>
-                  {p.marginPercent === null ? '—' : p.marginPercent + '%'}
+                  {p.marginPercent !== null
+                    ? p.marginPercent + '%'
+                    : p.estimated?.grossMarginPercent != null
+                      ? '≈' + p.estimated.grossMarginPercent + '%'
+                      : '—'}
                 </strong>
               </div>
             </div>
