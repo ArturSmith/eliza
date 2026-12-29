@@ -13,8 +13,9 @@ import {
   toScaled,
   units,
   type Product,
+  type ProductSummary,
 } from '@eliza/contracts';
-import { api, productCatalogUpdateKey, queryClient, refresh, useProducts, useSession } from './api';
+import { api, productCatalogUpdateKey, queryClient, refresh, useProduct, useSession } from './api';
 import { AdjustmentForm, ErrorMessage, Field } from './forms';
 import { Button } from './components/ui/button';
 import { Dialog } from './components/ui/dialog';
@@ -46,12 +47,13 @@ export function ProductDetailsPage({
 }) {
   useLanguage();
   const { id } = useParams({ strict: false });
-  const products = useProducts();
+  const query = useProduct(create ? undefined : id);
   const session = useSession().data!;
-  const product = create ? undefined : products.data?.find((p) => p.id === id);
+  const product = create ? undefined : query.data;
   const canEdit = session.user.permissions.includes('catalog.write');
-  if (products.isPending) return <p role="status">{t('Loading…')}</p>;
-  if (products.error) return <ErrorMessage error={products.error} />;
+  if (!create && query.isPending) return <p role="status">{t('Loading…')}</p>;
+  // A failed background refresh must not close a form that is being edited.
+  if (!create && query.data === undefined) return <ErrorMessage error={query.error} />;
   if ((create || edit) && !canEdit)
     return (
       <div className="empty">
@@ -69,7 +71,7 @@ export function ProductDetailsPage({
   return (
     <ProductDetailsForm
       key={create ? 'new' : id}
-      product={product}
+      product={product ?? undefined}
       startEditing={edit && canEdit}
     />
   );
@@ -132,13 +134,19 @@ function ProductDetailsForm({
     onSuccess: async (result) => {
       const savedProducts = Array.isArray(result) ? result : [result];
       const saved = savedProducts[0];
-      queryClient.setQueryData<Product[]>(['products'], (rows) =>
+      const listed = savedProducts.map(({ image: _image, images: _images, ...row }) => row);
+      queryClient.setQueryData<ProductSummary[]>(['products'], (rows) =>
         rows
           ? creating
-            ? [...rows, ...savedProducts]
-            : rows.map((p) => (p.id === saved.id ? saved : p))
+            ? [...rows, ...listed]
+            : rows.map((p) => (p.id === saved.id ? { ...p, ...listed[0] } : p))
           : undefined,
       );
+      if (!creating)
+        queryClient.setQueryData<Product | null>(['products', saved.id], (old) => ({
+          ...old,
+          ...saved,
+        }));
       const nextDraft = productDraft(creating ? undefined : saved);
       setDraft(nextDraft);
       setBaseline(productDraftKey(nextDraft));

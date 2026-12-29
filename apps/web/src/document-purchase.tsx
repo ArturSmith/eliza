@@ -7,10 +7,10 @@ import {
   normalizeMatchText,
   validateDocument,
   type DocumentData,
-  type Product,
+  type ProductSummary,
   type Supplier,
 } from '@eliza/contracts';
-import { api, refresh } from './api';
+import { api, productList, refresh } from './api';
 import { t, useLanguage } from './i18n';
 import { ErrorMessage } from './forms';
 import { Button } from './components/ui/button';
@@ -99,7 +99,7 @@ export function DocumentPurchasePreparation({ data, documentId }: { data: Docume
   async function chooseSupplier(id: string) {
     setBusy(true); setError(null);
     try {
-      const catalogue = (await api<Product[]>('/products')).filter((item) => item.active);
+      const catalogue = (await productList()).filter((item) => item.active);
       const next = await Promise.all(preview.rows.map(async (row): Promise<DocumentDraftLine> => {
         let product = catalogue.find((item) => row.barcode && item.barcodes?.includes(row.barcode)) ??
           catalogue.find((item) => row.sku && normalizeMatchText(item.sku) === normalizeMatchText(row.sku)) ??

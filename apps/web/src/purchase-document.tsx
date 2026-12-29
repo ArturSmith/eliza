@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   type Extraction,
-  type Product,
+  type ProductSummary,
   type Supplier,
   documentImageSchema,
   matchingTextScore,
@@ -43,7 +43,7 @@ type SupplierPrefill = {
   notes: string;
 };
 
-function matchingProducts(source: Extraction['lines'][number], products: Product[]) {
+function matchingProducts(source: Extraction['lines'][number], products: ProductSummary[]) {
   const active = products.filter((item) => item.active);
   const exact =
     active.find((item) => item.id === source.productId) ??
@@ -127,7 +127,7 @@ export function PurchaseDocument({
   onSelectSupplier,
 }: {
   supplierId: string;
-  products: Product[];
+  products: ProductSummary[];
   suppliers: Supplier[];
   onApply: (lines: DocumentDraftLine[], document: Extraction) => void;
   onAddSupplier: (prefill: SupplierPrefill) => void;

@@ -1,12 +1,12 @@
 import { productDisplayName } from '@eliza/contracts';
 import { useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
-import type { Product } from '@eliza/contracts';
+import type { ProductSummary } from '@eliza/contracts';
 import { t, useLanguage } from './i18n';
 import { Button } from './components/ui/button';
 import { Dialog } from './components/ui/dialog';
 
-function BarcodeContent({ product }: { product: Product }) {
+function BarcodeContent({ product }: { product: ProductSummary }) {
   useLanguage();
   const svg = useRef<SVGSVGElement>(null);
   const [invalid, setInvalid] = useState(false);
@@ -48,7 +48,7 @@ export function ProductBarcode({
   product,
   onClose,
 }: {
-  product: Product | null;
+  product: ProductSummary | null;
   onClose: () => void;
 }) {
   useLanguage();

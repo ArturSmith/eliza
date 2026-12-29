@@ -2,7 +2,7 @@ import {
   confidentTextMatch,
   normalizeMatchText,
   type DocumentData,
-  type Product,
+  type ProductSummary,
   type Supplier,
 } from '@eliza/contracts';
 import type { PurchaseHandoff } from './document-purchase';
@@ -11,7 +11,7 @@ import { documentPurchasePreview } from './document-purchase-preview';
 // A match selects a catalogue record; it never supplies missing invoice prices or tax.
 export function documentInvoiceData(
   data: DocumentData,
-  products: Product[],
+  products: ProductSummary[],
   suppliers: Supplier[],
 ): PurchaseHandoff {
   const preview = documentPurchasePreview(data);

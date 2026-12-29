@@ -18,7 +18,7 @@ import {
   fromScaled,
   toScaled,
   type Supplier,
-  type Product,
+  type ProductSummary,
 } from '@eliza/contracts';
 import { api, ApiError, refresh, useProducts, useSession } from './api';
 import { Field, ErrorMessage, ProductForm, SearchSelect } from './forms';
@@ -815,7 +815,7 @@ function PricedDraftForm({
   const [scanLine, setScanLine] = useState<number | null>(null);
   const [barcode, setBarcode] = useState('');
   const [scanError, setScanError] = useState('');
-  const [createdProducts, setCreatedProducts] = useState<Product[]>([]);
+  const [createdProducts, setCreatedProducts] = useState<ProductSummary[]>([]);
   const [createdSuppliers, setCreatedSuppliers] = useState<Supplier[]>([]);
   const availableProducts = [
     ...(products.data ?? []),
@@ -877,7 +877,7 @@ function PricedDraftForm({
         .getElementById('purchase-review-row-' + handoff.focusLine)
         ?.scrollIntoView({ block: 'center' });
   }, [handoff, invoice]);
-  function selectProduct(index: number, product: Product, keepEnteredCost = false) {
+  function selectProduct(index: number, product: ProductSummary, keepEnteredCost = false) {
     setLines((current) =>
       current.map((line, i) =>
         i === index

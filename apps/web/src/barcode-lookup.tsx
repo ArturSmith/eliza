@@ -137,11 +137,7 @@ export function BarcodeLookup({
               onClick={async () => {
                 setBusy(true);
                 try {
-                  const products = await api<Product[]>('/products');
-                  const product = products.find((p) => p.id === result.existing!.id);
-                  if (!product)
-                    throw new Error('Product no longer available. Refresh and try again.');
-                  onExisting(product);
+                  onExisting(await api<Product>('/products/' + result.existing!.id));
                 } catch (e) {
                   setError(e);
                 } finally {

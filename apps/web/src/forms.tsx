@@ -34,6 +34,7 @@ import {
   setupSchema,
   adjustmentSchema,
   type Product,
+  type ProductSummary,
   type AdjustmentInput,
   units,
 } from '@eliza/contracts';
@@ -903,9 +904,9 @@ export function AdjustmentForm({
   direction = 'signed',
   onRecorded,
 }: {
-  products: Product[];
+  products: ProductSummary[];
   onDone: () => void;
-  fixedProduct?: Product;
+  fixedProduct?: ProductSummary;
   direction?: StockDirection;
   onRecorded?: (movement: StockAdjustmentResult) => void;
 }) {

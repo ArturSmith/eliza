@@ -1,13 +1,14 @@
 import { productDisplayName } from '@eliza/contracts';
 import { Package } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { toScaled, type Product } from '@eliza/contracts';
+import { toScaled, type ProductSummary } from '@eliza/contracts';
 import { formatMoney } from './receipts';
+import { ProductPhoto } from './product-photo';
 import { t } from './i18n';
 import './product-catalog.css';
 
 type Props = {
-  product: Product;
+  product: ProductSummary;
   currency: string;
   onBarcode: () => void;
 };
@@ -30,11 +31,7 @@ export function ProductCatalogCard({ product: p, currency, onBarcode }: Props) {
         aria-label={t('View {value0}', { value0: productDisplayName(p) })}
       >
         <span className="catalog-card-photo product-icon">
-          {p.image ? (
-            <img src={p.image} alt="" loading="lazy" />
-          ) : (
-            <Package size={48} strokeWidth={1.2} />
-          )}
+          <ProductPhoto product={p} fallback={<Package size={48} strokeWidth={1.2} />} />
         </span>
         <span className="catalog-card-info">
           <span className="catalog-card-name">{productDisplayName(p)}</span>

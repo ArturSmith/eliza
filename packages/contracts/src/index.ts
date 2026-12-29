@@ -194,7 +194,12 @@ export function productDisplayName(product: { name: string; volume?: string | nu
 }
 export type ProductInput = z.infer<typeof productSchema>;
 export type AdjustmentInput = z.infer<typeof adjustmentSchema>;
-export type Product = Omit<ProductInput, 'cost'> & {
+/** A product with its photos: the only shape that may fill an edit form. */
+export type Product = ProductSummary & { image: string; images: string[] };
+/** A row of the product list, which refers to the cover photo without carrying any photo. */
+export type ProductSummary = Omit<ProductInput, 'cost' | 'image' | 'images'> & {
+  /** Version of the cover photo; empty when there is none. */
+  photo?: string;
   regularPrice?: string | null;
   priceKind?: 'standard' | 'discount_all' | 'limited_discount';
   baseProductId?: string | null;
